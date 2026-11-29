@@ -7,6 +7,8 @@
 <meta name="theme-color" content="#090c0b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 :root{
   --bg:#060908;--bg2:#0b1210;--card:rgba(20,29,26,.54);--card2:rgba(255,255,255,.06);
@@ -137,6 +139,38 @@ nav button.on{color:var(--ac);font-weight:700;background:rgba(52,211,153,.14);bo
 .in{animation:fi .22s ease-out}
 @keyframes fi{from{opacity:0;transform:translateY(6px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+:root[data-theme="ocean"]{
+  --bg:#050a14;--bg2:#091326;--card:rgba(13,25,48,.58);--card2:rgba(255,255,255,.06);
+  --ac:#38bdf8;--ac2:#818cf8;--ac-glow:rgba(56,189,248,.26);
+  --sh:inset 0 1px 0 rgba(255,255,255,.22),inset 1px 0 0 rgba(255,255,255,.08),0 18px 40px rgba(0,0,0,.48);
+  --glass:rgba(10,20,38,.68);
+}
+:root[data-theme="ocean"] body::before{background:radial-gradient(circle,rgba(56,189,248,.34),rgba(129,140,248,.18) 60%,transparent 75%)}
+:root[data-theme="ocean"] body::after{background:radial-gradient(circle,rgba(129,140,248,.26),rgba(52,211,153,.14) 55%,transparent 75%)}
+:root[data-theme="sunset"]{
+  --bg:#120806;--bg2:#1f0f0b;--card:rgba(38,19,14,.58);--card2:rgba(255,255,255,.06);
+  --ac:#fb923c;--ac2:#f43f5e;--ac-glow:rgba(251,146,60,.26);
+  --sh:inset 0 1px 0 rgba(255,255,255,.22),inset 1px 0 0 rgba(255,255,255,.08),0 18px 40px rgba(0,0,0,.48);
+  --glass:rgba(30,14,10,.68);
+}
+:root[data-theme="sunset"] body::before{background:radial-gradient(circle,rgba(251,146,60,.34),rgba(244,63,94,.18) 60%,transparent 75%)}
+:root[data-theme="sunset"] body::after{background:radial-gradient(circle,rgba(244,63,94,.26),rgba(251,191,36,.15) 55%,transparent 75%)}
+:root[data-theme="violet"]{
+  --bg:#0b0714;--bg2:#150d26;--card:rgba(26,17,44,.58);--card2:rgba(255,255,255,.06);
+  --ac:#c084fc;--ac2:#f472b6;--ac-glow:rgba(192,132,252,.26);
+  --sh:inset 0 1px 0 rgba(255,255,255,.22),inset 1px 0 0 rgba(255,255,255,.08),0 18px 40px rgba(0,0,0,.48);
+  --glass:rgba(20,12,35,.68);
+}
+:root[data-theme="violet"] body::before{background:radial-gradient(circle,rgba(192,132,252,.34),rgba(244,114,182,.18) 60%,transparent 75%)}
+:root[data-theme="violet"] body::after{background:radial-gradient(circle,rgba(244,114,182,.26),rgba(56,189,248,.15) 55%,transparent 75%)}
+.theme-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.th-btn{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border-radius:16px;background:var(--card2);border:1px solid var(--bd);color:var(--tx);font-size:11px;font-weight:600;min-height:0;box-shadow:none}
+.th-btn.on{border-color:var(--ac);background:rgba(255,255,255,.12);box-shadow:0 0 0 1px var(--ac)}
+.th-dot{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.35)}
+#live-map{height:240px;width:100%;border-radius:18px;overflow:hidden;border:1px solid var(--bd);margin:10px 0;background:var(--bg2);z-index:1}
+.leaflet-container{font:inherit;background:var(--bg2)}
+
 </style>
 </head>
 <body>
@@ -144,6 +178,7 @@ nav button.on{color:var(--ac);font-weight:700;background:rgba(52,211,153,.14);bo
 <button class="fab" id="fabBtn" aria-label="Quick log" onclick="openQuickFab()">
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
 </button>
+<input type="file" id="ai-photo" accept="image/*" capture="environment" style="display:none" onchange="handleFoodPhoto(this)">
 <div id="sh" onclick="if(event.target===this)closeSheet()"></div>
 <div id="ts" role="status" aria-live="polite"></div>
 <nav id="nv"></nav>
@@ -173,18 +208,47 @@ const FitTrackNative = {
     }
   },
   async syncHealthConnect() {
-    const HC = this.plugin('HealthConnect');
-    if (HC) {
+    const Health = this.plugin('Health');
+    if (Health) {
       try {
-        const res = await HC.readTodaySummary();
-        if (res && typeof res.steps === 'number') {
-          const d = td();
-          S.ps[d] = Math.max(S.ps[d] || 0, res.steps);
-          save();
-          toast(`Health Connect synced: ${res.steps} steps`);
-          render();
-          return true;
+        const avail = await Health.isAvailable();
+        if (!avail || !avail.available) {
+          toast('Health Connect not available — opening settings', 'err');
+          if (Health.openHealthConnectSettings) await Health.openHealthConnectSettings();
+          return false;
         }
+        const auth = await Health.checkAuthorization({ read: ['steps'] });
+        if (!auth.readAuthorized || !auth.readAuthorized.includes('steps')) {
+          await Health.requestAuthorization({ read: ['steps'] });
+        }
+        const start = new Date(); start.setHours(0, 0, 0, 0);
+        const now = new Date();
+        let total = 0;
+        if (Health.queryAggregated) {
+          const agg = await Health.queryAggregated({
+            dataType: 'steps',
+            startDate: start.toISOString(),
+            endDate: now.toISOString(),
+            bucket: 'day',
+            aggregation: 'sum'
+          });
+          total = (agg && agg.samples ? agg.samples : []).reduce((a, s) => a + (Number(s.value) || 0), 0);
+        } else {
+          const res = await Health.readSamples({
+            dataType: 'steps',
+            startDate: start.toISOString(),
+            endDate: now.toISOString(),
+            limit: 500
+          });
+          total = (res && res.samples ? res.samples : []).reduce((a, s) => a + (Number(s.value) || 0), 0);
+        }
+        const d = td();
+        S.ps[d] = Math.max(S.ps[d] || 0, Math.round(total));
+        this.haptic('success');
+        save();
+        toast(`Health Connect synced: ${S.ps[d]} steps`);
+        render();
+        return true;
       } catch (e) {
         toast('Health Connect permission needed in Android settings', 'err');
         return false;
@@ -202,6 +266,11 @@ const FitTrackNative = {
         if (cfg.weighIn) notifs.push({ id: 101, title: 'Morning Weigh-in', body: 'Log your weight to keep your 21-day trend accurate.', schedule: { on: { hour: 7, minute: 30 }, repeats: true } });
         if (cfg.water) notifs.push({ id: 102, title: 'Hydration Check', body: 'Grab 250 ml of water to stay on target.', schedule: { on: { hour: 15, minute: 0 }, repeats: true } });
         if (cfg.dinner) notifs.push({ id: 103, title: 'Close Your Day', body: 'Log dinner and mark today complete in FitTrack.', schedule: { on: { hour: 21, minute: 0 }, repeats: true } });
+        if (cfg.every4h) {
+          [8, 12, 16, 20].forEach((hr, idx) => {
+            notifs.push({ id: 200 + idx, title: 'FitTrack Check-in', body: 'Time to log your meal, water, or sync steps.', schedule: { on: { hour: hr, minute: 0 }, repeats: true } });
+          });
+        }
         await LN.schedule({ notifications: notifs });
         toast('Native Android reminders scheduled');
         return true;
@@ -388,7 +457,7 @@ const DEFAULT_COMBOS = [
   { id: 'c_prot', name: 'Post-Workout Shake + Eggs', meal: 'Evening snack', items: [{ n: 'Whey protein', q: 1, u: 'scoop', b: [120,24,3,1.5,0] }, { n: 'Whole egg (boiled)', q: 2, u: 'piece', b: [78,6.3,.6,5.3,0] }] }
 ];
 const DEF = {
-  set: { kcal: 1700, p: 115, c: 180, f: 50, fi: 25, w: 3000, st: 10000, start: 73.4, tgt: 68.5, lt: 63, maint: 1988, theme: 'dark', rem: { weighIn: true, water: true, dinner: true } },
+  set: { kcal: 1700, p: 115, c: 180, f: 50, fi: 25, w: 3000, st: 10000, start: 73.4, tgt: 68.5, lt: 63, maint: 1988, theme: 'dark', geminiKey: '', rem: { weighIn: true, water: true, dinner: true, every4h: true } },
   food: [], wt: [], wa: [], ac: [], ph: [], ps: {}, dc: {}, cu: [], combos: DEFAULT_COMBOS, on: 0
 };
 let S;
@@ -611,7 +680,9 @@ function openQuickFab() {
   const h = new Date().getHours(), m = h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Evening snack' : 'Dinner';
   openSheet(`<b>Quick Log</b><div class="mu" style="margin-bottom:12px">Tap a saved combo or jump to food search</div>
     <div class="chips" style="margin-bottom:14px">
-      <button onclick="closeSheet();tab='Log';logSub='search';render();setTimeout(()=>document.getElementById('q')?.focus(),60)">Search Foods</button>
+      <button onclick="triggerFoodPhoto()">Scan Photo (AI)</button>
+      <button class="g" onclick="openReceiptSheet()">Paste Receipt (AI)</button>
+      <button class="g" onclick="closeSheet();tab='Log';logSub='search';render();setTimeout(()=>document.getElementById('q')?.focus(),60)">Search Foods</button>
       <button class="g" onclick="closeSheet();go('Weight')">Log Weight</button>
       <button class="g" onclick="addW(250);closeSheet();toast('+250 ml water')">+250 ml Water</button>
     </div>
@@ -634,13 +705,26 @@ function log() {
   } else {
     panel = `<div class="g2"><input id="cn" placeholder="Food name"><input id="ck" type="number" placeholder="kcal"><input id="cp" type="number" placeholder="Protein g"><input id="cc" type="number" placeholder="Carbs g"><input id="cf" type="number" placeholder="Fat g"><input id="cfi" type="number" placeholder="Fibre g"></div><button style="margin-top:10px;width:100%" onclick="quick()">Log & Save Custom Food</button>`;
   }
-  return `<div class="c"><div class="r sp" style="margin-bottom:12px"><button class="g sm" onclick="shift(-1)">‹ Prev</button><b>${vd === td() ? 'Today' : vd}</b><div class="r"><button class="g sm" onclick="copyYesterday()">Copy Prev</button><button class="g sm" onclick="shift(1)">Next ›</button></div></div>${subBar}${panel}</div>
+  return `<div class="c"><div class="r sp" style="margin-bottom:12px"><button class="g sm" onclick="shift(-1)">‹ Prev</button><b>${vd === td() ? 'Today' : vd}</b><div class="r"><button class="sm" onclick="triggerFoodPhoto()">AI Photo</button><button class="g sm" onclick="openReceiptSheet()">Receipt</button><button class="g sm" onclick="copyYesterday()">Copy Prev</button><button class="g sm" onclick="shift(1)">Next ›</button></div></div>${subBar}${panel}</div>
 <div class="c"><div class="r sp"><h2>${r0(t.k)} kcal · P ${r0(t.p)} · C ${r0(t.c)} · F ${r0(t.f)}</h2></div>${meals.map(m => {
     const it = day.filter(x => x.meal === m);
     return it.length ? `<div class="r sp" style="margin-top:10px"><b>${m}</b><button class="g sm" onclick="saveMealAsCombo('${m}')">Save combo</button></div>${it.map(x => `<div class="row r sp"><div>${esc(x.name)}<div class="mu">${x.q} × ${esc(x.u)} · ${r0(x.k)} kcal</div></div><button class="x" onclick="del('${x.id}')">✕</button></div>`).join('')}` : '';
   }).join('') || '<div class="mu">Nothing logged yet.</div>'}</div>
-<div class="c"><button class="g" style="width:100%" onclick="FitTrackNative.haptic();S.dc[vd]=!S.dc[vd];save();render()">${S.dc[vd] ? '✓ ' + vd + ' marked complete (tap to undo)' : 'Mark ' + vd + ' as fully logged'}</button><div class="mu" style="margin-top:6px">Only complete days count in averages and calories lost.</div></div>`;
+<div class="c"><button class="g" style="width:100%" onclick="toggleCompleteDay()">${S.dc[vd] ? '✓ ' + vd + ' marked complete · ' + steps(vd) + ' steps (tap to undo)' : 'Mark ' + vd + ' fully logged + Sync steps'}</button><div class="mu" style="margin-top:6px">Only complete days count in averages and calories lost.</div></div>`;
 }
+
+async function toggleCompleteDay() {
+  FitTrackNative.haptic('success');
+  const next = !S.dc[vd];
+  S.dc[vd] = next;
+  if (next && vd === td() && FitTrackNative.isNative()) {
+    await FitTrackNative.syncHealthConnect();
+  }
+  save();
+  toast(next ? `${vd} marked complete (${steps(vd)} steps)` : `${vd} unmarked`);
+  render();
+}
+
 function openP(i, rec) {
   const f = rec ? recents()[i] : results()[i]; pick = rec ? { n: f.name, u: f.u, b: f.b } : f;
   const h = new Date().getHours(), m = h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Evening snack' : 'Dinner';
@@ -669,6 +753,150 @@ function del(id) {
   askConfirm('Delete Entry?', 'Remove this food entry from your log?', 'Delete', () => {
     S.food = S.food.filter(x => x.id !== id); FitTrackNative.haptic(); save(); render();
   });
+}
+
+
+let aiScanItems = [];
+function triggerFoodPhoto() {
+  FitTrackNative.haptic('light');
+  if (!S.set.geminiKey) {
+    openSheet(`<b>Gemini API Key Needed</b><p class="mu" style="margin:8px 0 12px">Paste your free Gemini API key once to scan meal photos. It stays saved only on your phone.</p><input id="quickGemKey" type="password" placeholder="AIza..."><div class="g2" style="margin-top:12px"><button class="g" onclick="closeSheet()">Cancel</button><button onclick="const k=document.getElementById('quickGemKey').value.trim();if(!k)return toast('Enter a key','err');S.set.geminiKey=k;save();closeSheet();document.getElementById('ai-photo').click()">Save & Scan</button></div>`);
+    return;
+  }
+  const inp = document.getElementById('ai-photo');
+  if (inp) { inp.value = ''; inp.click(); }
+}
+
+function openReceiptSheet() {
+  FitTrackNative.haptic('light');
+  openSheet(`<b>Paste FoodBook / Order Receipt</b>
+    <p class="mu" style="margin:6px 0 10px">Paste your FoodBook order confirmation, notification text, or meal list below.</p>
+    <textarea id="rcptTxt" placeholder="e.g. 2x Phulka, 1 Dal Tadka, 1 Curd, 1 Chicken Curry"></textarea>
+    <div class="g2" style="margin-top:8px"><button class="g" onclick="pasteClipToReceipt()">Paste Clipboard</button><button onclick="parseReceiptText()">Analyze (AI)</button></div>`);
+}
+async function pasteClipToReceipt() {
+  try {
+    const t = await navigator.clipboard.readText();
+    const el = document.getElementById('rcptTxt');
+    if (el && t) { el.value = t; toast('Pasted from clipboard'); }
+    else toast('Clipboard is empty', 'err');
+  } catch (e) { toast('Tap inside the box and paste manually', 'err'); }
+}
+async function parseReceiptText() {
+  const txt = (document.getElementById('rcptTxt')?.value || '').trim();
+  if (!txt) return toast('Paste your order text first', 'err');
+  if (!S.set.geminiKey) {
+    openSheet(`<b>Gemini API Key Needed</b><p class="mu" style="margin:8px 0 12px">Paste your free Gemini API key once to parse receipts. It stays saved only on your phone.</p><input id="quickGemKey2" type="password" placeholder="AIza..."><div class="g2" style="margin-top:12px"><button class="g" onclick="closeSheet()">Cancel</button><button onclick="const k=document.getElementById('quickGemKey2').value.trim();if(!k)return toast('Enter a key','err');S.set.geminiKey=k;save();openReceiptSheet()">Save Key</button></div>`);
+    return;
+  }
+  try {
+    openSheet(`<b>Parsing Order...</b><div class="mu" style="margin-top:8px">Extracting dishes & estimating Indian/cafeteria macros with Gemini...</div>`);
+    const prompt = `Extract each food item from this order/receipt text (e.g. FoodBook cafeteria or delivery receipt). Ignore prices, order IDs, taxes, and fees. Estimate realistic calories (kcal), protein (g), carbs (g), fat (g), and fibre (g) per item. Return ONLY valid JSON as an array: [{"name":"Phulka","qty":2,"unit":"piece","kcal":160,"p":5.4,"c":32,"f":1,"fi":4}]. Order text: ${txt}`;
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(S.set.geminiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error((data.error && data.error.message) || 'Gemini API error');
+    const out = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+    const items = JSON.parse(out);
+    if (!Array.isArray(items) || !items.length) throw new Error('No food items found in that text.');
+    aiScanItems = items.map(it => ({
+      name: String(it.name || 'Food item'),
+      qty: Number(it.qty) || 1,
+      unit: String(it.unit || 'serving'),
+      kcal: Number(it.kcal) || 0,
+      p: Number(it.p) || 0,
+      c: Number(it.c) || 0,
+      f: Number(it.f) || 0,
+      fi: Number(it.fi) || 0,
+      keep: true
+    }));
+    renderAiScanSheet('');
+  } catch (err) {
+    openSheet(`<b>Parse Failed</b><p class="mu" style="margin:8px 0 14px">${esc(err.message || 'Could not parse receipt.')}</p><button style="width:100%" onclick="closeSheet()">Close</button>`);
+  }
+}
+
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const max = 1024, scale = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const url = c.toDataURL('image/jpeg', 0.82);
+        resolve({ preview: url, base64: url.split(',')[1] });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+async function handleFoodPhoto(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  try {
+    const { preview, base64 } = await compressImageFile(file);
+    openSheet(`<b>Scanning Meal...</b><img src="${preview}" style="width:100%;max-height:180px;object-fit:cover;border-radius:16px;margin:10px 0"><div class="mu">Identifying dishes & estimating Indian/home portions with Gemini...</div>`);
+    const prompt = 'Analyze this image (either a meal photo or a food delivery/cafeteria order receipt screenshot like FoodBook). Identify each distinct food item or dish (use Indian dish names where applicable) and estimate realistic portion size, calories (kcal), protein (g), carbs (g), fat (g), and fibre (g). Ignore prices, taxes, and delivery fees. Return ONLY valid JSON as an array: [{"name":"Idli","qty":2,"unit":"piece","kcal":116,"p":4,"c":24,"f":0.8,"fi":0.8}]';
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(S.set.geminiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error((data.error && data.error.message) || 'Gemini API error');
+    const txt = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+    const items = JSON.parse(txt);
+    if (!Array.isArray(items) || !items.length) throw new Error('No food items detected in photo.');
+    aiScanItems = items.map(it => ({
+      name: String(it.name || 'Food item'),
+      qty: Number(it.qty) || 1,
+      unit: String(it.unit || 'serving'),
+      kcal: Number(it.kcal) || 0,
+      p: Number(it.p) || 0,
+      c: Number(it.c) || 0,
+      f: Number(it.f) || 0,
+      fi: Number(it.fi) || 0,
+      keep: true
+    }));
+    renderAiScanSheet(preview);
+  } catch (err) {
+    openSheet(`<b>Scan Failed</b><p class="mu" style="margin:8px 0 14px">${esc(err.message || 'Could not analyze photo.')}</p><button style="width:100%" onclick="closeSheet()">Close</button>`);
+  }
+}
+function renderAiScanSheet(preview) {
+  const h = new Date().getHours(), m = h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Evening snack' : 'Dinner';
+  const tot = aiScanItems.filter(x => x.keep).reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.p }), { k: 0, p: 0 });
+  openSheet(`<b>Detected Meal (${r0(tot.k)} kcal · ${r1(tot.p)}g P)</b>
+    ${preview ? `<img src="${preview}" style="width:100%;max-height:130px;object-fit:cover;border-radius:14px;margin:8px 0">` : ''}
+    <select id="ai-meal" style="margin-bottom:8px">${['Breakfast', 'Lunch', 'Evening snack', 'Dinner'].map(x => `<option${x === m ? ' selected' : ''}>${x}</option>`).join('')}</select>
+    ${aiScanItems.map((it, i) => `<div class="row r sp" style="opacity:${it.keep ? 1 : .4}"><div><b>${esc(it.name)}</b><div class="mu">${it.qty} ${esc(it.unit)} · ${r0(it.kcal)} kcal · P ${r1(it.p)}g</div></div><button class="sm ${it.keep ? 'g' : ''}" onclick="aiScanItems[${i}].keep=!aiScanItems[${i}].keep;renderAiScanSheet('${preview}')">${it.keep ? 'Skip' : 'Include'}</button></div>`).join('')}
+    <div class="g2" style="margin-top:12px"><button class="g" onclick="closeSheet()">Cancel</button><button onclick="logAiScanItems()">Log Selected</button></div>`);
+}
+function logAiScanItems() {
+  const meal = document.getElementById('ai-meal')?.value || 'Lunch';
+  const picked = aiScanItems.filter(x => x.keep);
+  if (!picked.length) return toast('No items selected', 'err');
+  picked.forEach(it => {
+    const q = it.qty || 1;
+    const b = [r1(it.kcal / q), r1(it.p / q), r1(it.c / q), r1(it.f / q), r1(it.fi / q)];
+    S.food.push({ id: uid(), date: vd, meal, name: it.name, q, u: it.unit, b, k: r1(it.kcal), p: r1(it.p), c: r1(it.c), f: r1(it.f), fi: r1(it.fi) });
+  });
+  FitTrackNative.haptic('success'); save(); closeSheet(); toast(`Logged ${picked.length} AI item(s)`); render();
 }
 
 // ─── 9. WEIGHT TAB & INTERACTIVE SCRUBBABLE CHART ─────────────────────────────
@@ -714,6 +942,104 @@ function addWt() {
 }
 function delWt(id) { askConfirm('Delete Weigh-in?', 'Remove this weight entry?', 'Delete', () => { S.wt = S.wt.filter(y => y.id !== id); save(); render(); }); }
 
+
+// ─── LIVE STRAVA-STYLE GPS ROUTE TRACKER ──────────────────────────────────────
+let gpsState = { active: false, paused: false, mode: 'Running (easy)', pts: [], km: 0, sec: 0, watchId: null, timerId: null, map: null, poly: null, marker: null };
+function haversineKm(a, b) {
+  const R = 6371, dLat = (b[0] - a[0]) * Math.PI / 180, dLon = (b[1] - a[1]) * Math.PI / 180;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+}
+function setGpsMode(m) { gpsState.mode = m === 'run' ? 'Running (easy)' : 'Walking'; render(); }
+function fmtClock(sec) { const m = Math.floor(sec / 60), s = sec % 60; return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
+function initLiveMap(viewRoute) {
+  const el = document.getElementById('live-map');
+  if (!el || typeof L === 'undefined') return;
+  if (gpsState.map) { try { gpsState.map.remove(); } catch (e) {} gpsState.map = null; }
+  const pts = viewRoute && viewRoute.length ? viewRoute : (gpsState.pts.length ? gpsState.pts : [[12.9345, 80.2135]]);
+  const map = L.map(el, { zoomControl: false, attributionControl: false }).setView(pts[pts.length - 1], 15);
+  const isLight = S.set.theme === 'light';
+  const tileUrl = isLight
+    ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
+    : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+  L.tileLayer(tileUrl, { maxZoom: 19 }).addTo(map);
+  const col = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() || '#34d399';
+  const poly = L.polyline(gpsState.pts.length ? gpsState.pts : (viewRoute || []), { color: col, weight: 5, opacity: 0.92 }).addTo(map);
+  const marker = L.circleMarker(pts[pts.length - 1], { radius: 7, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1 }).addTo(map);
+  if ((viewRoute && viewRoute.length > 1) || gpsState.pts.length > 1) {
+    try { map.fitBounds(poly.getBounds(), { padding: [24, 24] }); } catch (e) {}
+  }
+  gpsState.map = map; gpsState.poly = poly; gpsState.marker = marker;
+}
+function updateGpsHud() {
+  const dEl = document.getElementById('gps-km'), tEl = document.getElementById('gps-tm'), pEl = document.getElementById('gps-pc'), kEl = document.getElementById('gps-kc');
+  if (dEl) dEl.textContent = gpsState.km.toFixed(2);
+  if (tEl) tEl.textContent = fmtClock(gpsState.sec);
+  if (pEl) pEl.textContent = gpsState.km > 0.03 ? r1((gpsState.sec / 60) / gpsState.km) : '–';
+  if (kEl) kEl.textContent = r0((MET[gpsState.mode] || 6) * lastW() * (gpsState.sec / 3600));
+}
+function pushGpsPoint(lat, lng) {
+  const pt = [lat, lng];
+  if (gpsState.pts.length) {
+    const d = haversineKm(gpsState.pts[gpsState.pts.length - 1], pt);
+    if (d < 0.003 || d > 0.15) return;
+    gpsState.km += d;
+  }
+  gpsState.pts.push(pt);
+  if (gpsState.poly) gpsState.poly.setLatLngs(gpsState.pts);
+  if (gpsState.marker) gpsState.marker.setLatLng(pt);
+  if (gpsState.map) gpsState.map.panTo(pt, { animate: true });
+  updateGpsHud();
+}
+function startGpsRun() {
+  FitTrackNative.haptic('medium');
+  if (!gpsState.active) { gpsState.pts = []; gpsState.km = 0; gpsState.sec = 0; }
+  gpsState.active = true; gpsState.paused = false;
+  clearInterval(gpsState.timerId);
+  gpsState.timerId = setInterval(() => { if (!gpsState.paused) { gpsState.sec++; updateGpsHud(); } }, 1000);
+  if (navigator.geolocation) {
+    if (gpsState.watchId != null) navigator.geolocation.clearWatch(gpsState.watchId);
+    gpsState.watchId = navigator.geolocation.watchPosition(
+      pos => { if (!gpsState.paused) pushGpsPoint(pos.coords.latitude, pos.coords.longitude); },
+      () => { toast('GPS signal unavailable — try Demo Route to preview', 'err'); },
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+    );
+  }
+  render();
+}
+function pauseGpsRun() { FitTrackNative.haptic('light'); gpsState.paused = !gpsState.paused; render(); }
+function demoGpsRoute() {
+  FitTrackNative.haptic('light');
+  const base = [12.9345, 80.2135];
+  const loop = [[0,0],[.0012,.0008],[.0025,.0014],[.0036,.0005],[.0032,-.0012],[.0018,-.0018],[.0005,-.0009],[0,0]].map(([a,b])=>[base[0]+a, base[1]+b]);
+  gpsState.pts = []; gpsState.km = 0; gpsState.sec = 645; gpsState.active = true; gpsState.paused = true;
+  loop.forEach(([la, ln]) => {
+    const pt = [la, ln];
+    if (gpsState.pts.length) gpsState.km += haversineKm(gpsState.pts[gpsState.pts.length - 1], pt);
+    gpsState.pts.push(pt);
+  });
+  toast('Loaded demo 5K loop route');
+  render();
+}
+function finishGpsRun() {
+  clearInterval(gpsState.timerId);
+  if (gpsState.watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(gpsState.watchId);
+  const mins = Math.max(1, Math.round(gpsState.sec / 60)), km = r1(gpsState.km);
+  if (gpsState.sec < 5 && gpsState.km < 0.01) { gpsState.active = false; return render(); }
+  const estSteps = Math.round(km * (gpsState.mode === 'Walking' ? 1320 : 1120));
+  const e = { id: uid(), date: td(), type: gpsState.mode, min: mins, km, steps: estSteps, kcal: r0((MET[gpsState.mode] || 6) * lastW() * mins / 60), route: gpsState.pts.slice(0, 120) };
+  S.ac.push(e);
+  gpsState.active = false; gpsState.paused = false;
+  FitTrackNative.haptic('success'); save(); toast(`Saved ${km} km ${gpsState.mode}`); render();
+}
+function viewSavedRoute(id) {
+  const r = S.ac.find(x => x.id === id);
+  if (!r || !r.route || !r.route.length) return toast('No GPS route saved for this entry', 'err');
+  gpsState.pts = r.route; gpsState.km = r.km || 0; gpsState.sec = (r.min || 0) * 60;
+  initLiveMap(r.route);
+  toast(`Showing ${r.date} ${r.type} (${r.km} km)`);
+}
+
 // ─── 10. STEPS & ACTIVITY TAB ─────────────────────────────────────────────────
 let sm = 9.8, lastT = 0, sv = 0;
 function onM(e) {
@@ -735,11 +1061,23 @@ async function toggleSteps() {
 }
 function stepsTab() {
   const d = td(), ds = daysN(7);
-  return `<div class="c"><div class="r sp"><h2>Step Counter</h2><button class="g sm" onclick="FitTrackNative.syncHealthConnect()">Sync Health Connect</button></div><div class="big">${steps(d)}</div><div class="mu">of ${S.set.st} steps today (${S.ps[d] || 0} synced/sensor)</div><div class="bar" style="margin:10px 0"><i style="width:${Math.min(100, S.set.st ? steps(d) / S.set.st * 100 : 0)}%;background:var(--wt)"></i></div>
+  return `<div class="c"><div class="r sp"><h2>Live GPS Tracker</h2><div class="seg" style="width:168px"><button class="${gpsState.mode.startsWith('Running') ? 'on' : ''}" onclick="setGpsMode('run')">Run</button><button class="${gpsState.mode === 'Walking' ? 'on' : ''}" onclick="setGpsMode('walk')">Walk</button></div></div>
+<div id="live-map"></div>
+<div class="g3" style="grid-template-columns:repeat(4,1fr);margin:10px 0 12px">
+  <div><b id="gps-km">${gpsState.km.toFixed(2)}</b><span>km</span></div>
+  <div><b id="gps-tm">${fmtClock(gpsState.sec)}</b><span>time</span></div>
+  <div><b id="gps-pc">${gpsState.km > 0.03 ? r1((gpsState.sec / 60) / gpsState.km) : '–'}</b><span>min/km</span></div>
+  <div><b id="gps-kc">${r0((MET[gpsState.mode] || 6) * lastW() * (gpsState.sec / 3600))}</b><span>kcal</span></div>
+</div>
+${gpsState.active
+  ? `<div class="g2"><button class="g" onclick="pauseGpsRun()">${gpsState.paused ? 'Resume' : 'Pause'}</button><button onclick="finishGpsRun()">Finish & Save</button></div>`
+  : `<div class="g2"><button onclick="startGpsRun()">Start GPS ${gpsState.mode === 'Walking' ? 'Walk' : 'Run'}</button><button class="g" onclick="demoGpsRoute()">Demo Route</button></div>`}
+</div>
+<div class="c"><div class="r sp"><h2>Step Counter</h2><button class="g sm" onclick="FitTrackNative.syncHealthConnect()">Sync Health Connect</button></div><div class="big">${steps(d)}</div><div class="mu">of ${S.set.st} steps today (${S.ps[d] || 0} synced/sensor)</div><div class="bar" style="margin:10px 0"><i style="width:${Math.min(100, S.set.st ? steps(d) / S.set.st * 100 : 0)}%;background:var(--wt)"></i></div>
 <button onclick="toggleSteps()" style="width:100%">${S.on ? 'Stop phone sensor' : 'Start phone sensor'}</button><div class="mu" style="margin-top:8px">${msg || 'Uses Health Connect in the Capacitor APK, or your phone’s motion sensor while open in a browser.'}</div></div>
 <div class="c"><h2>Log activity</h2><select id="at">${Object.keys(MET).map(k => `<option>${k}</option>`).join('')}</select><div class="g2" style="margin-top:8px"><input id="am" type="number" placeholder="Minutes"><input id="as" type="number" placeholder="Steps (optional)"><input id="ak" type="number" step="0.01" placeholder="km (optional)"><input id="ar" type="number" placeholder="Effort 1-10 (optional)"></div><button style="width:100%;margin-top:10px" onclick="addAc()">Add Activity</button></div>
 <div class="c"><h2>Today · ${burned(d)} kcal burned</h2>${S.ac.filter(x => x.date === d).map(x => `<div class="row r sp"><div>${x.type}<div class="mu">${x.min} min${x.steps ? ' · ' + x.steps + ' steps' : ''}</div></div><b>${burn(x)} kcal</b><button class="x" onclick="delAc('${x.id}')">✕</button></div>`).join('') || '<div class="mu">Nothing logged yet.</div>'}</div>
-<div class="c"><h2>Runs</h2>${S.ac.filter(x => x.km).slice(-5).reverse().map(x => `<div class="row r sp"><span>${x.date} ${x.type}</span><span class="num-tab">${x.km} km · ${r1(x.min / x.km)} min/km</span></div>`).join('') || '<div class="mu">Add km to a run to see pace.</div>'}</div>
+<div class="c"><h2>Runs</h2>${S.ac.filter(x => x.km).slice(-5).reverse().map(x => `<div class="row r sp" style="cursor:pointer" onclick="viewSavedRoute('${x.id}')"><span>${x.date} ${x.type} ${x.route ? '<span class="badge">GPS</span>' : ''}</span><span class="num-tab">${x.km} km · ${r1(x.min / x.km)} min/km</span></div>`).join('') || '<div class="mu">Add km to a run to see pace.</div>'}</div>
 <div class="c"><h2>Last 7 days</h2>${ds.map(x => bar(x.slice(5), steps(x), S.set.st, 'var(--wt)')).join('')}</div>`;
 }
 function addAc() {
@@ -823,8 +1161,16 @@ function settings() {
       <div class="row r sp"><span>Morning weigh-in (07:30)</span><button class="sm ${s.rem.weighIn ? '' : 'g'}" onclick="S.set.rem.weighIn=!S.set.rem.weighIn;save();render()">${s.rem.weighIn ? 'On' : 'Off'}</button></div>
       <div class="row r sp"><span>Afternoon hydration (15:00)</span><button class="sm ${s.rem.water ? '' : 'g'}" onclick="S.set.rem.water=!S.set.rem.water;save();render()">${s.rem.water ? 'On' : 'Off'}</button></div>
       <div class="row r sp"><span>Evening log check (21:00)</span><button class="sm ${s.rem.dinner ? '' : 'g'}" onclick="S.set.rem.dinner=!S.set.rem.dinner;save();render()">${s.rem.dinner ? 'On' : 'Off'}</button></div>
+      <div class="row r sp"><span>Every 4 hrs log reminder (8a, 12p, 4p, 8p)</span><button class="sm ${s.rem.every4h ? '' : 'g'}" onclick="S.set.rem.every4h=!S.set.rem.every4h;save();render()">${s.rem.every4h ? 'On' : 'Off'}</button></div>
       <button class="g" style="width:100%;margin-top:10px" onclick="FitTrackNative.scheduleReminders(S.set.rem)">Sync Native Reminders</button>`)
-    + C('Appearance', `<div class="seg"><button class="${s.theme === 'dark' ? 'on' : ''}" onclick="setTheme('dark')">Dark</button><button class="${s.theme === 'dark' ? '' : 'on'}" onclick="setTheme('light')">Light</button></div>`)
+    + C('AI Food Photo Scanner (Gemini)', `<div class="mu" style="margin-bottom:8px">Stored on this device only. Used to estimate calories & macros from meal photos.</div><input type="password" placeholder="Paste Gemini API key (AIza...)" value="${esc(s.geminiKey || '')}" onchange="S.set.geminiKey=this.value.trim();save();toast('API key saved')">`)
+    + C('Appearance & Liquid Glass Themes', `<div class="theme-grid">${[
+  ['dark', 'Emerald', 'linear-gradient(135deg,#060908,#34d399)'],
+  ['ocean', 'Ocean', 'linear-gradient(135deg,#050a14,#38bdf8)'],
+  ['sunset', 'Sunset', 'linear-gradient(135deg,#120806,#fb923c)'],
+  ['violet', 'Violet', 'linear-gradient(135deg,#0b0714,#c084fc)'],
+  ['light', 'Frost', 'linear-gradient(135deg,#e9f1ee,#059669)']
+].map(([k, lbl, grad]) => `<button class="th-btn ${s.theme === k ? 'on' : ''}" onclick="setTheme('${k}')"><span class="th-dot" style="background:${grad}"></span><span>${lbl}</span></button>`).join('')}</div>`)
     + C('Data backup', `<div class="g2"><button class="g" onclick="exp()">Export JSON</button><button class="g" onclick="csv()">Export CSV</button></div><textarea id="io" placeholder="Paste a JSON backup here, then tap Import"></textarea><button class="g" style="width:100%" onclick="imp()">Import JSON</button><div class="mu" style="margin-top:8px">${msg}</div>`);
 }
 function exp() {
@@ -874,10 +1220,17 @@ function render() {
   document.getElementById('app').innerHTML = hdr() + `<main class="${anim ? 'in' : ''}">${P[tab]()}</main>`;
   anim = 0;
   document.getElementById('nv').innerHTML = NAV.map(([k, i, l]) => `<button class="${k === tab ? 'on' : ''}" aria-label="${l || k}" onclick="go('${k}')">${ic(i)}<span>${l || k}</span></button>`).join('');
+  if (tab === 'Steps') setTimeout(() => initLiveMap(), 20);
 }
 
 theme();
 try { render(); } catch (e) {}
+if (FitTrackNative.isNative()) {
+  setTimeout(() => { FitTrackNative.syncHealthConnect(); }, 600);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') FitTrackNative.syncHealthConnect();
+  });
+}
 if (S.on && !(typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission)) addEventListener('devicemotion', onM);
 else if (S.on) S.on = 0;
 </script>
