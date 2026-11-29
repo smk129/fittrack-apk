@@ -30,7 +30,7 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;overflow-x:hidden;background:var(--bg);color:var(--tx);font:15px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-body{padding:env(safe-area-inset-top,0px) 0 calc(106px + env(safe-area-inset-bottom,0px));position:relative;min-height:100vh}
+body{padding:max(env(safe-area-inset-top,0px),28px) 0 calc(106px + env(safe-area-inset-bottom,0px));position:relative;min-height:100vh}
 body::before,body::after{content:"";position:fixed;border-radius:50%;filter:blur(72px);pointer-events:none;z-index:0}
 body::before{width:340px;height:340px;top:-90px;left:-70px;background:radial-gradient(circle,rgba(52,211,153,.32),rgba(56,189,248,.16) 60%,transparent 75%)}
 body::after{width:320px;height:320px;bottom:60px;right:-80px;background:radial-gradient(circle,rgba(56,189,248,.24),rgba(167,139,250,.18) 55%,transparent 75%)}
@@ -171,6 +171,29 @@ nav button.on{color:var(--ac);font-weight:700;background:rgba(52,211,153,.14);bo
 #live-map{height:240px;width:100%;border-radius:18px;overflow:hidden;border:1px solid var(--bd);margin:10px 0;background:var(--bg2);z-index:1}
 .leaflet-container{font:inherit;background:var(--bg2)}
 
+
+.streak-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.meal-bar{height:4px;background:var(--card2);border-radius:99px;overflow:hidden;margin:4px 0 6px}
+.meal-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--wt));border-radius:99px}
+.run-hud{position:fixed;inset:0;z-index:25;background:var(--bg);padding:max(env(safe-area-inset-top,0px),28px) 16px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:space-between}
+.run-hud #live-map{flex:1;height:auto;min-height:220px;margin:10px 0}
+.slide-track{position:relative;height:52px;border-radius:99px;background:var(--card2);border:1px solid var(--bd2);overflow:hidden;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none}
+.slide-thumb{position:absolute;left:4px;top:4px;width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#03150e;display:grid;place-items:center;font-weight:800;cursor:grab;box-shadow:0 4px 14px var(--ac-glow)}
+
+
+.map-shell{position:relative;margin:10px 0}
+.map-shell #live-map{margin:0}
+.map-top-left{position:absolute;top:10px;left:10px;z-index:400;font-size:11px;font-weight:650;padding:4px 10px;border-radius:99px;background:rgba(10,14,13,.75);backdrop-filter:blur(10px);color:#fff;border:1px solid rgba(255,255,255,.18);pointer-events:none}
+.map-ctrls{position:absolute;bottom:10px;right:10px;z-index:400;display:flex;gap:6px}
+.map-btn{min-height:34px;padding:0 10px;border-radius:12px;background:rgba(10,14,13,.78);backdrop-filter:blur(12px);color:#fff;border:1px solid rgba(255,255,255,.22);font-size:12px;font-weight:650;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+
+
+.hm-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:10px 0}
+.hm-cell{aspect-ratio:1;border-radius:7px;background:var(--card2);border:1px solid var(--bd);display:grid;place-items:center;font-size:10px;font-weight:650;color:var(--mu);cursor:pointer}
+.hm-cell.ok{background:rgba(52,211,153,.28);color:var(--ac);border-color:rgba(52,211,153,.45)}
+.hm-cell.over{background:rgba(248,113,113,.28);color:var(--rd);border-color:rgba(248,113,113,.45)}
+.hm-cell.part{background:rgba(251,191,36,.22);color:var(--kc);border-color:rgba(251,191,36,.38)}
+
 </style>
 </head>
 <body>
@@ -217,45 +240,55 @@ const FitTrackNative = {
           if (Health.openHealthConnectSettings) await Health.openHealthConnectSettings();
           return false;
         }
-        const auth = await Health.checkAuthorization({ read: ['steps'] });
+        const auth = await Health.checkAuthorization({ read: ['steps', 'sleep'], write: ['weight'] });
         if (!auth.readAuthorized || !auth.readAuthorized.includes('steps')) {
-          await Health.requestAuthorization({ read: ['steps'] });
+          await Health.requestAuthorization({ read: ['steps', 'sleep'], write: ['weight'] });
         }
         const start = new Date(); start.setHours(0, 0, 0, 0);
         const now = new Date();
-        let total = 0;
-        if (Health.queryAggregated) {
-          const agg = await Health.queryAggregated({
-            dataType: 'steps',
-            startDate: start.toISOString(),
-            endDate: now.toISOString(),
-            bucket: 'day',
-            aggregation: 'sum'
+        let total = 0, srcLabel = '';
+        const res = await Health.readSamples({ dataType: 'steps', startDate: start.toISOString(), endDate: now.toISOString(), limit: 1000 });
+        const samples = (res && res.samples) ? res.samples : [];
+        if (samples.length) {
+          const bySrc = {};
+          samples.forEach(s => {
+            const key = s.sourceName || s.sourceId || 'Phone';
+            bySrc[key] = (bySrc[key] || 0) + (Number(s.value) || 0);
           });
+          const best = Object.entries(bySrc).sort((a, b) => b[1] - a[1])[0];
+          if (best) { srcLabel = best[0]; total = best[1]; }
+        } else if (Health.queryAggregated) {
+          const agg = await Health.queryAggregated({ dataType: 'steps', startDate: start.toISOString(), endDate: now.toISOString(), bucket: 'day', aggregation: 'sum' });
           total = (agg && agg.samples ? agg.samples : []).reduce((a, s) => a + (Number(s.value) || 0), 0);
-        } else {
-          const res = await Health.readSamples({
-            dataType: 'steps',
-            startDate: start.toISOString(),
-            endDate: now.toISOString(),
-            limit: 500
-          });
-          total = (res && res.samples ? res.samples : []).reduce((a, s) => a + (Number(s.value) || 0), 0);
         }
         const d = td();
-        S.ps[d] = Math.max(S.ps[d] || 0, Math.round(total));
+        S.ps[d] = Math.round(total);
+        try {
+          const slStart = new Date(Date.now() - 20 * 3600 * 1000).toISOString();
+          const slRes = await Health.readSamples({ dataType: 'sleep', startDate: slStart, endDate: now.toISOString(), limit: 50 });
+          const slMin = (slRes && slRes.samples ? slRes.samples : []).reduce((a, s) => a + (Number(s.value) || 0), 0);
+          if (slMin > 0 && !S.ph.some(x => x.date === d && x.sleep != null)) {
+            S.ph.push({ id: uid(), date: d, sleep: r1(slMin / 60), sore: null, pain: null });
+          }
+        } catch (_) {}
         this.haptic('success');
         save();
-        toast(`Health Connect synced: ${S.ps[d]} steps`);
+        toast(`Synced ${S.ps[d]} steps${srcLabel ? ' (' + srcLabel + ')' : ''}`);
         render();
         return true;
       } catch (e) {
-        toast('Health Connect permission needed in Android settings', 'err');
+        toast('Grant Health Connect permission for FitTrack', 'err');
+        try { if (Health.openHealthConnectSettings) await Health.openHealthConnectSettings(); } catch (_) {}
         return false;
       }
     }
     toast('Browser preview: Health Connect activates inside Capacitor APK');
     return false;
+  },
+  async writeWeight(kg) {
+    const Health = this.plugin('Health');
+    if (!Health || !Health.saveSample) return;
+    try { await Health.saveSample({ dataType: 'weight', value: kg, unit: 'kilogram', startDate: new Date().toISOString() }); } catch (_) {}
   },
   async scheduleReminders(cfg) {
     const LN = this.plugin('LocalNotifications');
@@ -616,9 +649,24 @@ function lost() {
   const op = all.size - cd.length;
   return `<div class="c"><h2>Calories lost so far (estimate)</h2><div class="big">${r0(fd + ex)} kcal</div><div class="mu">≈ ${r1((fd + ex) / 7700)} kg fat · ${cd.length} complete day(s)${op ? ` · ${op} incomplete day(s) excluded` : ''}</div><div class="g2" style="margin-top:10px"><div><b class="num-tab">${r0(fd)}</b><div class="mu">food deficit vs ${m}</div></div><div><b class="num-tab">${r0(ex)}</b><div class="mu">exercise burned (est.)</div></div></div><div class="mu" style="margin-top:6px">Actual scale change: ${S.wt.length ? r1(S.set.start - lastW()) + ' kg' : 'no weigh-ins yet'}.</div></div>`;
 }
+
+function calcStreaks() {
+  let foodSt = 0, stepSt = 0;
+  for (let i = 0; i < 60; i++) {
+    const d = new Date(); d.setDate(d.getDate() - i); const k = d.toLocaleDateString('en-CA');
+    if (S.food.some(x => x.date === k)) foodSt++; else if (i > 0) break;
+  }
+  for (let i = 0; i < 60; i++) {
+    const d = new Date(); d.setDate(d.getDate() - i); const k = d.toLocaleDateString('en-CA');
+    if (steps(k) >= S.set.st) stepSt++; else if (i > 0) break;
+  }
+  return { foodSt, stepSt };
+}
+
 function today() {
   const s = S.set, d = td(), t = T(d), rem = s.kcal - t.k, p = Math.min(1, s.kcal ? t.k / s.kcal : 0), ex = S.ac.filter(x => x.date === d), km = ex.reduce((a, x) => a + (x.km || 0), 0), a7 = wAvg(0, 7), cur = a7 ? a7.v : lastW(), pr = proj(), st = steps(d), w = water(d);
-  return `<section class="c hero"><svg viewBox="0 0 200 112" class="gz" aria-hidden="true"><path d="M20 100A80 80 0 0 1 180 100" class="trk"/><path d="M20 100A80 80 0 0 1 180 100" class="val ${rem < 0 ? 'over' : ''}" style="stroke-dasharray:${251.3 * p} 251.3"/></svg><div class="hv"><div class="num">${r0(Math.abs(rem))}</div><div class="mu">${rem < 0 ? 'kcal over target' : 'kcal remaining'}</div></div><div class="g3"><div><b>${r0(t.k)}</b><span>Eaten</span></div><div><b>${s.kcal}</b><span>Target</span></div><div><b>${r0(s.maint - t.k)}</b><span>Deficit (est.)</span></div></div></section>
+  return `<div class="streak-bar">${(() => { const st = calcStreaks(); return `<span class="pill ok">🔥 ${st.foodSt}d log streak</span><span class="pill ${st.stepSt ? 'ok' : ''}">👟 ${st.stepSt}d step streak</span>`; })()}</div>
+<section class="c hero"><svg viewBox="0 0 200 112" class="gz" aria-hidden="true"><path d="M20 100A80 80 0 0 1 180 100" class="trk"/><path d="M20 100A80 80 0 0 1 180 100" class="val ${rem < 0 ? 'over' : ''}" style="stroke-dasharray:${251.3 * p} 251.3"/></svg><div class="hv"><div class="num">${r0(Math.abs(rem))}</div><div class="mu">${rem < 0 ? 'kcal over target' : 'kcal remaining'}</div></div><div class="g3"><div><b>${r0(t.k)}</b><span>Eaten</span></div><div><b>${s.kcal}</b><span>Target</span></div><div><b>${r0(s.maint - t.k)}</b><span>Deficit (est.)</span></div></div></section>
 <section class="c"><h2>Macros</h2><div class="mg">${mring(t.p, s.p, 'var(--ac)', 'Protein', ' g')}${mring(t.c, s.c, 'var(--kc)', 'Carbs', ' g')}${mring(t.f, s.f, 'var(--rc)', 'Fat', ' g')}${mring(t.fi, s.fi, 'var(--wt)', 'Fibre', ' g')}</div></section>
 <div class="tl"><div class="c" onclick="go('Steps')" style="cursor:pointer"><div class="mu">Steps</div><b>${st}</b><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, s.st ? st / s.st * 100 : 0)}%;background:var(--wt)"></i></div><div class="mu" style="margin-top:4px">of ${s.st}</div></div><div class="c" onclick="go('Steps')" style="cursor:pointer"><div class="mu">Exercise</div><b>${ex.reduce((a, x) => a + (x.min || 0), 0)} min</b><div class="mu" style="margin-top:6px">${ex.length} session(s) · ${burned(d)} kcal</div></div><div class="c" onclick="go('Log')" style="cursor:pointer"><div class="mu">Combos</div><b>${S.combos.length}</b><div class="mu" style="margin-top:6px">Saved meal sets</div></div><div class="c" onclick="go('Steps')" style="cursor:pointer"><div class="mu">Running</div><b>${r1(km)} km</b><div class="mu" style="margin-top:6px">today</div></div></div>
 <section class="c"><div class="r sp"><h2>Hydration</h2><span class="mu num-tab">${w} / ${s.w} ml</span></div><div class="bar" style="height:10px;margin-bottom:12px"><i style="width:${Math.min(100, s.w ? w / s.w * 100 : 0)}%;background:var(--wt)"></i></div><div class="chips"><button class="g" onclick="addW(250)">+250 ml</button><button class="g" onclick="addW(500)">+500 ml</button><button class="g" onclick="addW(-250)">Undo</button></div></section>
@@ -682,6 +730,7 @@ function openQuickFab() {
     <div class="chips" style="margin-bottom:14px">
       <button onclick="triggerFoodPhoto()">Scan Photo (AI)</button>
       <button class="g" onclick="openReceiptSheet()">Paste Receipt (AI)</button>
+      <button class="g" onclick="openBarcodeSheet()">Barcode</button>
       <button class="g" onclick="closeSheet();tab='Log';logSub='search';render();setTimeout(()=>document.getElementById('q')?.focus(),60)">Search Foods</button>
       <button class="g" onclick="closeSheet();go('Weight')">Log Weight</button>
       <button class="g" onclick="addW(250);closeSheet();toast('+250 ml water')">+250 ml Water</button>
@@ -705,10 +754,11 @@ function log() {
   } else {
     panel = `<div class="g2"><input id="cn" placeholder="Food name"><input id="ck" type="number" placeholder="kcal"><input id="cp" type="number" placeholder="Protein g"><input id="cc" type="number" placeholder="Carbs g"><input id="cf" type="number" placeholder="Fat g"><input id="cfi" type="number" placeholder="Fibre g"></div><button style="margin-top:10px;width:100%" onclick="quick()">Log & Save Custom Food</button>`;
   }
-  return `<div class="c"><div class="r sp" style="margin-bottom:12px"><button class="g sm" onclick="shift(-1)">‹ Prev</button><b>${vd === td() ? 'Today' : vd}</b><div class="r"><button class="sm" onclick="triggerFoodPhoto()">AI Photo</button><button class="g sm" onclick="openReceiptSheet()">Receipt</button><button class="g sm" onclick="copyYesterday()">Copy Prev</button><button class="g sm" onclick="shift(1)">Next ›</button></div></div>${subBar}${panel}</div>
+  return `<div class="c" id="log-swipe"><div class="r sp" style="margin-bottom:12px"><button class="g sm" onclick="shift(-1)">‹ Prev</button><b>${vd === td() ? 'Today' : vd}</b><div class="r"><button class="sm" onclick="triggerFoodPhoto()">AI Photo</button><button class="g sm" onclick="openReceiptSheet()">Receipt</button><button class="g sm" onclick="openBarcodeSheet()">Barcode</button><button class="g sm" onclick="copyYesterday()">Copy Prev</button><button class="g sm" onclick="shift(1)">Next ›</button></div></div>${subBar}${panel}</div>
 <div class="c"><div class="r sp"><h2>${r0(t.k)} kcal · P ${r0(t.p)} · C ${r0(t.c)} · F ${r0(t.f)}</h2></div>${meals.map(m => {
     const it = day.filter(x => x.meal === m);
-    return it.length ? `<div class="r sp" style="margin-top:10px"><b>${m}</b><button class="g sm" onclick="saveMealAsCombo('${m}')">Save combo</button></div>${it.map(x => `<div class="row r sp"><div>${esc(x.name)}<div class="mu">${x.q} × ${esc(x.u)} · ${r0(x.k)} kcal</div></div><button class="x" onclick="del('${x.id}')">✕</button></div>`).join('')}` : '';
+    const mk = it.reduce((a, x) => a + x.k, 0);
+    return it.length ? `<div class="r sp" style="margin-top:10px"><b>${m} · ${r0(mk)} kcal</b><button class="g sm" onclick="saveMealAsCombo('${m}')">Save combo</button></div><div class="meal-bar"><i style="width:${Math.min(100, S.set.kcal ? mk / S.set.kcal * 100 : 0)}%"></i></div>${it.map(x => `<div class="row r sp"><div>${esc(x.name)}<div class="mu">${x.q} × ${esc(x.u)} · ${r0(x.k)} kcal</div></div><button class="x" onclick="del('${x.id}')">✕</button></div>`).join('')}` : '';
   }).join('') || '<div class="mu">Nothing logged yet.</div>'}</div>
 <div class="c"><button class="g" style="width:100%" onclick="toggleCompleteDay()">${S.dc[vd] ? '✓ ' + vd + ' marked complete · ' + steps(vd) + ' steps (tap to undo)' : 'Mark ' + vd + ' fully logged + Sync steps'}</button><div class="mu" style="margin-top:6px">Only complete days count in averages and calories lost.</div></div>`;
 }
@@ -767,6 +817,47 @@ function triggerFoodPhoto() {
   if (inp) { inp.value = ''; inp.click(); }
 }
 
+
+function openBarcodeSheet() {
+  FitTrackNative.haptic('light');
+  openSheet(`<b>Barcode Food Lookup</b>
+    <p class="mu" style="margin:6px 0 10px">Enter or scan a packaged food barcode (Open Food Facts).</p>
+    <div class="r"><input id="bcInput" type="number" placeholder="e.g. 8901063092013"><button onclick="lookupBarcode()">Lookup</button></div>
+    <div id="bcOut" style="margin-top:10px"></div>`);
+}
+async function lookupBarcode() {
+  const code = (document.getElementById('bcInput')?.value || '').trim();
+  const out = document.getElementById('bcOut');
+  if (!code || !out) return toast('Enter a barcode number', 'err');
+  out.innerHTML = '<div class="mu">Searching Open Food Facts...</div>';
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`);
+    const j = await r.json();
+    if (!j || j.status !== 1 || !j.product) throw new Error('Product not found in database.');
+    const p = j.product, n = p.nutriments || {};
+    const kcal = Math.round(n['energy-kcal_100g'] || n['energy-kcal'] || 0);
+    const pr = r1(n.proteins_100g || 0), cb = r1(n.carbohydrates_100g || 0), ft = r1(n.fat_100g || 0), fi = r1(n.fiber_100g || 0);
+    const nm = p.product_name || 'Packaged Food';
+    out.innerHTML = `<div class="row r sp"><div><b>${esc(nm)}</b><div class="mu">per 100g: ${kcal} kcal · P ${pr}g · C ${cb}g · F ${ft}g</div></div><button class="sm" onclick="logBarcodeItem('${esc(nm)}',${kcal},${pr},${cb},${ft},${fi})">Log 100g</button></div>`;
+  } catch (e) { out.innerHTML = `<div class="mu" style="color:var(--rd)">${esc(e.message || 'Lookup failed')}</div>`; }
+}
+function logBarcodeItem(name, k, p, c, f, fi) {
+  const b = [k, p, c, f, fi];
+  S.cu.unshift({ n: name, u: '100 g', b });
+  S.food.push({ id: uid(), date: vd, meal: 'Evening snack', name, q: 1, u: '100 g', b, k, p, c, f, fi });
+  FitTrackNative.haptic('success'); save(); closeSheet(); toast(`Logged ${name}`); render();
+}
+function attachLogSwipe() {
+  const el = document.getElementById('log-swipe');
+  if (!el) return;
+  let sx = 0;
+  el.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+  el.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - sx;
+    if (Math.abs(dx) > 75) shift(dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
+
 function openReceiptSheet() {
   FitTrackNative.haptic('light');
   openSheet(`<b>Paste FoodBook / Order Receipt</b>
@@ -792,7 +883,7 @@ async function parseReceiptText() {
   try {
     openSheet(`<b>Parsing Order...</b><div class="mu" style="margin-top:8px">Extracting dishes & estimating Indian/cafeteria macros with Gemini...</div>`);
     const prompt = `Extract each food item from this order/receipt text (e.g. FoodBook cafeteria or delivery receipt). Ignore prices, order IDs, taxes, and fees. Estimate realistic calories (kcal), protein (g), carbs (g), fat (g), and fibre (g) per item. Return ONLY valid JSON as an array: [{"name":"Phulka","qty":2,"unit":"piece","kcal":160,"p":5.4,"c":32,"f":1,"fi":4}]. Order text: ${txt}`;
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(S.set.geminiKey)}`, {
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(S.set.geminiKey)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -849,7 +940,7 @@ async function handleFoodPhoto(input) {
     const { preview, base64 } = await compressImageFile(file);
     openSheet(`<b>Scanning Meal...</b><img src="${preview}" style="width:100%;max-height:180px;object-fit:cover;border-radius:16px;margin:10px 0"><div class="mu">Identifying dishes & estimating Indian/home portions with Gemini...</div>`);
     const prompt = 'Analyze this image (either a meal photo or a food delivery/cafeteria order receipt screenshot like FoodBook). Identify each distinct food item or dish (use Indian dish names where applicable) and estimate realistic portion size, calories (kcal), protein (g), carbs (g), fat (g), and fibre (g). Ignore prices, taxes, and delivery fees. Return ONLY valid JSON as an array: [{"name":"Idli","qty":2,"unit":"piece","kcal":116,"p":4,"c":24,"f":0.8,"fi":0.8}]';
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(S.set.geminiKey)}`, {
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(S.set.geminiKey)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -936,40 +1027,81 @@ function addWt() {
   const k = parseFloat(document.getElementById('wk').value);
   if (!(k > 30 && k < 250)) { toast('Enter a weight between 30 and 250 kg.', 'err'); return; }
   const e = S.wt.find(x => x.date === td());
-  const finish = () => { FitTrackNative.haptic('success'); save(); toast('Weight saved'); render(); };
+  const finish = () => { FitTrackNative.haptic('success'); FitTrackNative.writeWeight(k); save(); toast('Weight saved'); render(); };
   if (e) return askConfirm('Replace Today’s Weight?', `Replace today’s ${e.kg} kg with ${k} kg?`, 'Replace', () => { e.kg = k; finish(); });
   S.wt.push({ id: uid(), date: td(), kg: k }); finish();
 }
 function delWt(id) { askConfirm('Delete Weigh-in?', 'Remove this weight entry?', 'Delete', () => { S.wt = S.wt.filter(y => y.id !== id); save(); render(); }); }
 
 
-// ─── LIVE STRAVA-STYLE GPS ROUTE TRACKER ──────────────────────────────────────
-let gpsState = { active: false, paused: false, mode: 'Running (easy)', pts: [], km: 0, sec: 0, watchId: null, timerId: null, map: null, poly: null, marker: null };
+// ─── LIVE STRAVA-STYLE GPS ROUTE TRACKER + 1KM SPLITS + FULLSCREEN HUD ────────
+let gpsState = { active: false, paused: false, hud: false, follow: true, layer: 'auto', status: 'Locating GPS...', mode: 'Running (easy)', pts: [], splits: [], lastSplitKm: 0, lastSplitSec: 0, km: 0, sec: 0, baseSec: 0, startedAt: 0, wakeLock: null, watchId: null, timerId: null, map: null, glow: null, poly: null, marker: null, accRing: null, startPin: null, tileLayer: null };
+function setGpsMode(m) { gpsState.mode = m === 'run' ? 'Running (easy)' : 'Walking'; render(); }
 function haversineKm(a, b) {
   const R = 6371, dLat = (b[0] - a[0]) * Math.PI / 180, dLon = (b[1] - a[1]) * Math.PI / 180;
   const s = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
   return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
 }
-function setGpsMode(m) { gpsState.mode = m === 'run' ? 'Running (easy)' : 'Walking'; render(); }
 function fmtClock(sec) { const m = Math.floor(sec / 60), s = sec % 60; return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
+function speakCue(txt) {
+  try { if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(txt); u.rate = 1.02; window.speechSynthesis.speak(u); } } catch (_) {}
+  FitTrackNative.haptic('medium');
+}
+function getTileUrl() {
+  if (gpsState.layer === 'sat') return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  if (gpsState.layer === 'street' || (gpsState.layer === 'auto' && S.set.theme === 'light')) return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+  return 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+}
+function cycleMapLayer() {
+  const order = ['auto', 'street', 'sat'];
+  gpsState.layer = order[(order.indexOf(gpsState.layer) + 1) % order.length];
+  if (gpsState.tileLayer && gpsState.map) {
+    gpsState.tileLayer.setUrl(getTileUrl());
+    toast(`Map: ${gpsState.layer === 'sat' ? 'Satellite' : gpsState.layer === 'street' ? 'Street' : 'Theme Auto'}`);
+  }
+}
+function recenterMap() {
+  gpsState.follow = true;
+  if (gpsState.map && gpsState.marker) gpsState.map.setView(gpsState.marker.getLatLng(), 16, { animate: true });
+}
+function setGpsStatus(msg) {
+  gpsState.status = msg;
+  const el = document.getElementById('gps-stat');
+  if (el) el.textContent = msg;
+}
 function initLiveMap(viewRoute) {
   const el = document.getElementById('live-map');
   if (!el || typeof L === 'undefined') return;
   if (gpsState.map) { try { gpsState.map.remove(); } catch (e) {} gpsState.map = null; }
-  const pts = viewRoute && viewRoute.length ? viewRoute : (gpsState.pts.length ? gpsState.pts : [[12.9345, 80.2135]]);
-  const map = L.map(el, { zoomControl: false, attributionControl: false }).setView(pts[pts.length - 1], 15);
-  const isLight = S.set.theme === 'light';
-  const tileUrl = isLight
-    ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
-    : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
-  L.tileLayer(tileUrl, { maxZoom: 19 }).addTo(map);
+  const pts = viewRoute && viewRoute.length ? viewRoute : (gpsState.pts.length ? gpsState.pts : [[13.0827, 80.2707]]);
+  const map = L.map(el, { zoomControl: false, attributionControl: false }).setView(pts[pts.length - 1], 16);
+  map.on('dragstart', () => { gpsState.follow = false; });
+  gpsState.tileLayer = L.tileLayer(getTileUrl(), { maxZoom: 19 }).addTo(map);
   const col = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() || '#34d399';
-  const poly = L.polyline(gpsState.pts.length ? gpsState.pts : (viewRoute || []), { color: col, weight: 5, opacity: 0.92 }).addTo(map);
-  const marker = L.circleMarker(pts[pts.length - 1], { radius: 7, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1 }).addTo(map);
-  if ((viewRoute && viewRoute.length > 1) || gpsState.pts.length > 1) {
-    try { map.fitBounds(poly.getBounds(), { padding: [24, 24] }); } catch (e) {}
+  const routePts = gpsState.pts.length ? gpsState.pts : (viewRoute || []);
+  const glow = L.polyline(routePts, { color: col, weight: 10, opacity: 0.25 }).addTo(map);
+  const poly = L.polyline(routePts, { color: col, weight: 4.5, opacity: 0.96, lineJoin: 'round' }).addTo(map);
+  const accRing = L.circle(pts[pts.length - 1], { radius: 18, color: col, weight: 1, fillColor: col, fillOpacity: 0.14 }).addTo(map);
+  const marker = L.circleMarker(pts[pts.length - 1], { radius: 7, color: '#fff', weight: 2.5, fillColor: col, fillOpacity: 1 }).addTo(map);
+  let startPin = null;
+  if (routePts.length > 1) {
+    startPin = L.circleMarker(routePts[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#22c55e', fillOpacity: 1 }).addTo(map);
+    try { map.fitBounds(poly.getBounds(), { padding: [26, 26] }); } catch (e) {}
+  } else if (navigator.geolocation && !gpsState.active) {
+    setGpsStatus('Locating GPS...');
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const p = [pos.coords.latitude, pos.coords.longitude];
+        setGpsStatus(`GPS Ready (±${Math.round(pos.coords.accuracy)}m)`);
+        if (gpsState.marker) gpsState.marker.setLatLng(p);
+        if (gpsState.accRing) { gpsState.accRing.setLatLng(p); gpsState.accRing.setRadius(Math.min(80, pos.coords.accuracy || 20)); }
+        if (gpsState.map && !gpsState.pts.length) gpsState.map.setView(p, 16, { animate: true });
+      },
+      () => { setGpsStatus('Enable Location in Android Settings'); },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+    );
   }
-  gpsState.map = map; gpsState.poly = poly; gpsState.marker = marker;
+  gpsState.map = map; gpsState.glow = glow; gpsState.poly = poly; gpsState.marker = marker; gpsState.accRing = accRing; gpsState.startPin = startPin;
 }
 function updateGpsHud() {
   const dEl = document.getElementById('gps-km'), tEl = document.getElementById('gps-tm'), pEl = document.getElementById('gps-pc'), kEl = document.getElementById('gps-kc');
@@ -978,68 +1110,123 @@ function updateGpsHud() {
   if (pEl) pEl.textContent = gpsState.km > 0.03 ? r1((gpsState.sec / 60) / gpsState.km) : '–';
   if (kEl) kEl.textContent = r0((MET[gpsState.mode] || 6) * lastW() * (gpsState.sec / 3600));
 }
-function pushGpsPoint(lat, lng) {
+function pushGpsPoint(lat, lng, acc) {
   const pt = [lat, lng];
+  setGpsStatus(`GPS Live (±${Math.round(acc || 15)}m)`);
+  if (gpsState.marker) gpsState.marker.setLatLng(pt);
+  if (gpsState.accRing) { gpsState.accRing.setLatLng(pt); gpsState.accRing.setRadius(Math.min(80, acc || 20)); }
+  if (gpsState.follow && gpsState.map) gpsState.map.panTo(pt, { animate: true });
+  if (acc && acc > 45 && gpsState.pts.length > 0) return;
   if (gpsState.pts.length) {
     const d = haversineKm(gpsState.pts[gpsState.pts.length - 1], pt);
-    if (d < 0.003 || d > 0.15) return;
+    if (d < 0.004 || d > 0.15) return;
     gpsState.km += d;
+    if (Math.floor(gpsState.km) > gpsState.lastSplitKm) {
+      gpsState.lastSplitKm = Math.floor(gpsState.km);
+      const splitSec = gpsState.sec - gpsState.lastSplitSec;
+      gpsState.lastSplitSec = gpsState.sec;
+      gpsState.splits.push({ km: gpsState.lastSplitKm, sec: splitSec });
+      speakCue(`Kilometer ${gpsState.lastSplitKm} completed in ${Math.floor(splitSec / 60)} minutes ${splitSec % 60} seconds`);
+    }
   }
   gpsState.pts.push(pt);
+  if (gpsState.glow) gpsState.glow.setLatLngs(gpsState.pts);
   if (gpsState.poly) gpsState.poly.setLatLngs(gpsState.pts);
-  if (gpsState.marker) gpsState.marker.setLatLng(pt);
-  if (gpsState.map) gpsState.map.panTo(pt, { animate: true });
   updateGpsHud();
+}
+async function reqWakeLock() {
+  try { if ('wakeLock' in navigator && !gpsState.wakeLock) gpsState.wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
+}
+function relWakeLock() {
+  try { if (gpsState.wakeLock) { gpsState.wakeLock.release(); gpsState.wakeLock = null; } } catch (_) {}
 }
 function startGpsRun() {
   FitTrackNative.haptic('medium');
-  if (!gpsState.active) { gpsState.pts = []; gpsState.km = 0; gpsState.sec = 0; }
-  gpsState.active = true; gpsState.paused = false;
+  if (!gpsState.active) { gpsState.pts = []; gpsState.splits = []; gpsState.lastSplitKm = 0; gpsState.lastSplitSec = 0; gpsState.km = 0; gpsState.sec = 0; gpsState.baseSec = 0; }
+  gpsState.active = true; gpsState.paused = false; gpsState.hud = true; gpsState.follow = true;
+  gpsState.startedAt = Date.now();
+  reqWakeLock();
+  speakCue(`Starting ${gpsState.mode === 'Walking' ? 'walk' : 'run'}`);
   clearInterval(gpsState.timerId);
-  gpsState.timerId = setInterval(() => { if (!gpsState.paused) { gpsState.sec++; updateGpsHud(); } }, 1000);
+  gpsState.timerId = setInterval(() => {
+    if (!gpsState.paused) {
+      gpsState.sec = gpsState.baseSec + Math.floor((Date.now() - gpsState.startedAt) / 1000);
+      updateGpsHud();
+    }
+  }, 1000);
   if (navigator.geolocation) {
     if (gpsState.watchId != null) navigator.geolocation.clearWatch(gpsState.watchId);
     gpsState.watchId = navigator.geolocation.watchPosition(
-      pos => { if (!gpsState.paused) pushGpsPoint(pos.coords.latitude, pos.coords.longitude); },
-      () => { toast('GPS signal unavailable — try Demo Route to preview', 'err'); },
-      { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+      pos => { if (!gpsState.paused) pushGpsPoint(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy); },
+      err => { setGpsStatus('GPS permission needed'); toast('Allow Location permission for FitTrack in Android Settings', 'err'); },
+      { enableHighAccuracy: true, maximumAge: 1500, timeout: 12000 }
     );
   }
   render();
 }
-function pauseGpsRun() { FitTrackNative.haptic('light'); gpsState.paused = !gpsState.paused; render(); }
+function pauseGpsRun() {
+  FitTrackNative.haptic('light');
+  if (!gpsState.paused) {
+    gpsState.baseSec = gpsState.sec;
+    gpsState.paused = true;
+    relWakeLock();
+  } else {
+    gpsState.startedAt = Date.now();
+    gpsState.paused = false;
+    reqWakeLock();
+  }
+  render();
+}
 function demoGpsRoute() {
   FitTrackNative.haptic('light');
-  const base = [12.9345, 80.2135];
+  const base = [13.0827, 80.2707];
   const loop = [[0,0],[.0012,.0008],[.0025,.0014],[.0036,.0005],[.0032,-.0012],[.0018,-.0018],[.0005,-.0009],[0,0]].map(([a,b])=>[base[0]+a, base[1]+b]);
-  gpsState.pts = []; gpsState.km = 0; gpsState.sec = 645; gpsState.active = true; gpsState.paused = true;
+  gpsState.pts = []; gpsState.splits = [{ km: 1, sec: 332 }]; gpsState.km = 0; gpsState.sec = 645; gpsState.active = true; gpsState.paused = true; gpsState.hud = false; gpsState.status = 'Demo Route';
   loop.forEach(([la, ln]) => {
     const pt = [la, ln];
     if (gpsState.pts.length) gpsState.km += haversineKm(gpsState.pts[gpsState.pts.length - 1], pt);
     gpsState.pts.push(pt);
   });
-  toast('Loaded demo 5K loop route');
+  toast('Loaded demo loop route');
   render();
 }
 function finishGpsRun() {
   clearInterval(gpsState.timerId);
+  relWakeLock();
   if (gpsState.watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(gpsState.watchId);
   const mins = Math.max(1, Math.round(gpsState.sec / 60)), km = r1(gpsState.km);
-  if (gpsState.sec < 5 && gpsState.km < 0.01) { gpsState.active = false; return render(); }
+  if (gpsState.sec < 5 && gpsState.km < 0.01) { gpsState.active = false; gpsState.hud = false; return render(); }
   const estSteps = Math.round(km * (gpsState.mode === 'Walking' ? 1320 : 1120));
-  const e = { id: uid(), date: td(), type: gpsState.mode, min: mins, km, steps: estSteps, kcal: r0((MET[gpsState.mode] || 6) * lastW() * mins / 60), route: gpsState.pts.slice(0, 120) };
+  const e = { id: uid(), date: td(), type: gpsState.mode, min: mins, km, steps: estSteps, kcal: r0((MET[gpsState.mode] || 6) * lastW() * mins / 60), route: gpsState.pts.slice(0, 120), splits: gpsState.splits };
   S.ac.push(e);
-  gpsState.active = false; gpsState.paused = false;
-  FitTrackNative.haptic('success'); save(); toast(`Saved ${km} km ${gpsState.mode}`); render();
+  gpsState.active = false; gpsState.paused = false; gpsState.hud = false;
+  speakCue(`Workout saved. ${km} kilometers.`);
+  save(); toast(`Saved ${km} km ${gpsState.mode}`); render();
+}
+function exportGpx(id) {
+  const r = S.ac.find(x => x.id === id);
+  if (!r || !r.route || !r.route.length) return toast('No GPS route to export', 'err');
+  const pts = r.route.map(([la, ln]) => `<trkpt lat="${la}" lon="${ln}"></trkpt>`).join('');
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="FitTrack"><trk><name>${r.date} ${r.type}</name><trkseg>${pts}</trkseg></trk></gpx>`;
+  FitTrackNative.exportFile(`fittrack-${r.date}.gpx`, gpx, 'application/gpx+xml');
+  toast('GPX route exported');
 }
 function viewSavedRoute(id) {
   const r = S.ac.find(x => x.id === id);
   if (!r || !r.route || !r.route.length) return toast('No GPS route saved for this entry', 'err');
-  gpsState.pts = r.route; gpsState.km = r.km || 0; gpsState.sec = (r.min || 0) * 60;
+  gpsState.pts = r.route; gpsState.splits = r.splits || []; gpsState.km = r.km || 0; gpsState.sec = (r.min || 0) * 60;
   initLiveMap(r.route);
   toast(`Showing ${r.date} ${r.type} (${r.km} km)`);
 }
-
+function attachSlideFinish() {
+  const track = document.getElementById('slide-fin'), thumb = document.getElementById('slide-thumb');
+  if (!track || !thumb) return;
+  let sx = 0, drag = false, maxW = 0;
+  thumb.addEventListener('pointerdown', e => { drag = true; sx = e.clientX; maxW = track.clientWidth - 52; thumb.setPointerCapture(e.pointerId); });
+  thumb.addEventListener('pointermove', e => { if (!drag) return; const dx = Math.max(0, Math.min(maxW, e.clientX - sx)); thumb.style.transform = `translateX(${dx}px)`; if (dx >= maxW * 0.92) { drag = false; finishGpsRun(); } });
+  const end = () => { if (!drag) return; drag = false; thumb.style.transform = 'translateX(0)'; };
+  thumb.addEventListener('pointerup', end); thumb.addEventListener('pointercancel', end);
+}
 // ─── 10. STEPS & ACTIVITY TAB ─────────────────────────────────────────────────
 let sm = 9.8, lastT = 0, sv = 0;
 function onM(e) {
@@ -1060,15 +1247,28 @@ async function toggleSteps() {
   render();
 }
 function stepsTab() {
+  if (gpsState.active && gpsState.hud) {
+    return `<div class="run-hud"><div class="r sp"><b>Live ${gpsState.mode === 'Walking' ? 'Walk' : 'Run'}</b><button class="g sm" onclick="gpsState.hud=false;render()">Minimize</button></div>
+      <div class="map-shell"><div id="live-map"></div><span class="map-top-left" id="gps-stat">${gpsState.status}</span><div class="map-ctrls"><button class="map-btn" onclick="cycleMapLayer()">Map</button><button class="map-btn" onclick="recenterMap()">⌖</button></div></div>
+      <div class="g3" style="grid-template-columns:repeat(4,1fr);margin:10px 0 14px">
+        <div><b id="gps-km">${gpsState.km.toFixed(2)}</b><span>km</span></div>
+        <div><b id="gps-tm">${fmtClock(gpsState.sec)}</b><span>time</span></div>
+        <div><b id="gps-pc">${gpsState.km > 0.03 ? r1((gpsState.sec / 60) / gpsState.km) : '–'}</b><span>min/km</span></div>
+        <div><b id="gps-kc">${r0((MET[gpsState.mode] || 6) * lastW() * (gpsState.sec / 3600))}</b><span>kcal</span></div>
+      </div>
+      ${gpsState.splits.length ? `<div class="chips" style="margin-bottom:10px">${gpsState.splits.map(s => `<span class="badge">KM ${s.km}: ${fmtClock(s.sec)}</span>`).join('')}</div>` : ''}
+      <div class="g2" style="gap:10px"><button class="g" onclick="pauseGpsRun()">${gpsState.paused ? 'Resume' : 'Pause'}</button><div class="slide-track" id="slide-fin"><div class="slide-thumb" id="slide-thumb">››</div><span class="mu">Slide to Finish</span></div></div></div>`;
+  }
   const d = td(), ds = daysN(7);
   return `<div class="c"><div class="r sp"><h2>Live GPS Tracker</h2><div class="seg" style="width:168px"><button class="${gpsState.mode.startsWith('Running') ? 'on' : ''}" onclick="setGpsMode('run')">Run</button><button class="${gpsState.mode === 'Walking' ? 'on' : ''}" onclick="setGpsMode('walk')">Walk</button></div></div>
-<div id="live-map"></div>
+<div class="map-shell"><div id="live-map"></div><span class="map-top-left" id="gps-stat">${gpsState.status}</span><div class="map-ctrls"><button class="map-btn" onclick="cycleMapLayer()">Map</button><button class="map-btn" onclick="recenterMap()">⌖</button></div></div>
 <div class="g3" style="grid-template-columns:repeat(4,1fr);margin:10px 0 12px">
   <div><b id="gps-km">${gpsState.km.toFixed(2)}</b><span>km</span></div>
   <div><b id="gps-tm">${fmtClock(gpsState.sec)}</b><span>time</span></div>
   <div><b id="gps-pc">${gpsState.km > 0.03 ? r1((gpsState.sec / 60) / gpsState.km) : '–'}</b><span>min/km</span></div>
   <div><b id="gps-kc">${r0((MET[gpsState.mode] || 6) * lastW() * (gpsState.sec / 3600))}</b><span>kcal</span></div>
 </div>
+${gpsState.splits && gpsState.splits.length ? `<div style="margin-bottom:10px">${(() => { const mx = Math.max(...gpsState.splits.map(s => s.sec), 1); return gpsState.splits.map(s => bar('KM ' + s.km + ' (' + fmtClock(s.sec) + ')', s.sec, mx)).join(''); })()}</div>` : ''}
 ${gpsState.active
   ? `<div class="g2"><button class="g" onclick="pauseGpsRun()">${gpsState.paused ? 'Resume' : 'Pause'}</button><button onclick="finishGpsRun()">Finish & Save</button></div>`
   : `<div class="g2"><button onclick="startGpsRun()">Start GPS ${gpsState.mode === 'Walking' ? 'Walk' : 'Run'}</button><button class="g" onclick="demoGpsRoute()">Demo Route</button></div>`}
@@ -1077,7 +1277,7 @@ ${gpsState.active
 <button onclick="toggleSteps()" style="width:100%">${S.on ? 'Stop phone sensor' : 'Start phone sensor'}</button><div class="mu" style="margin-top:8px">${msg || 'Uses Health Connect in the Capacitor APK, or your phone’s motion sensor while open in a browser.'}</div></div>
 <div class="c"><h2>Log activity</h2><select id="at">${Object.keys(MET).map(k => `<option>${k}</option>`).join('')}</select><div class="g2" style="margin-top:8px"><input id="am" type="number" placeholder="Minutes"><input id="as" type="number" placeholder="Steps (optional)"><input id="ak" type="number" step="0.01" placeholder="km (optional)"><input id="ar" type="number" placeholder="Effort 1-10 (optional)"></div><button style="width:100%;margin-top:10px" onclick="addAc()">Add Activity</button></div>
 <div class="c"><h2>Today · ${burned(d)} kcal burned</h2>${S.ac.filter(x => x.date === d).map(x => `<div class="row r sp"><div>${x.type}<div class="mu">${x.min} min${x.steps ? ' · ' + x.steps + ' steps' : ''}</div></div><b>${burn(x)} kcal</b><button class="x" onclick="delAc('${x.id}')">✕</button></div>`).join('') || '<div class="mu">Nothing logged yet.</div>'}</div>
-<div class="c"><h2>Runs</h2>${S.ac.filter(x => x.km).slice(-5).reverse().map(x => `<div class="row r sp" style="cursor:pointer" onclick="viewSavedRoute('${x.id}')"><span>${x.date} ${x.type} ${x.route ? '<span class="badge">GPS</span>' : ''}</span><span class="num-tab">${x.km} km · ${r1(x.min / x.km)} min/km</span></div>`).join('') || '<div class="mu">Add km to a run to see pace.</div>'}</div>
+<div class="c"><h2>Runs</h2>${S.ac.filter(x => x.km).slice(-5).reverse().map(x => `<div class="row r sp" style="cursor:pointer" onclick="viewSavedRoute('${x.id}')"><span>${x.date} ${x.type} ${x.route ? `<span class="badge" onclick="event.stopPropagation();exportGpx('${x.id}')">GPX</span>` : ''}</span><span class="num-tab">${x.km} km · ${r1(x.min / x.km)} min/km</span></div>`).join('') || '<div class="mu">Add km to a run to see pace.</div>'}</div>
 <div class="c"><h2>Last 7 days</h2>${ds.map(x => bar(x.slice(5), steps(x), S.set.st, 'var(--wt)')).join('')}</div>`;
 }
 function addAc() {
@@ -1126,7 +1326,7 @@ function coach() {
   return `<div class="c"><h2>Daily assessment</h2>${li(day)}</div>${sug.length ? `<div class="c"><h2>High-protein picks (under ${r0(rem)} kcal)</h2>${sug.map(f => `<div class="row r sp"><span>${esc(f.n)} <span class="mu">${esc(f.u)}</span></span><span class="mu num-tab">${f.b[0]} kcal · ${f.b[1]} g P</span></div>`).join('')}</div>` : ''}
 <div class="c"><h2>Weekly review</h2>${li(wk)}</div><div class="c"><h2>Adaptive targets</h2>${li(adv)}</div>
 <div class="c"><h2>Recovery check-in</h2><div class="g2"><input id="sl" type="number" step="0.5" placeholder="Sleep h"><input id="so" type="number" placeholder="Soreness 0-10"><input id="pn" type="number" placeholder="Pain 0-10"><button onclick="savePH()">Save</button></div><div class="mu" style="margin-top:8px">${rest ? 'Rest or easy walking today.' : ph.length ? 'No warning signs in recent check-ins.' : 'No check-ins in the last 3 days.'}</div></div>
-<div class="c"><h2>5 km programme</h2><div class="mu">${runs} run(s) · ${r1(km)} km total</div><b style="display:block;margin:6px 0 2px">Next: Week ${Math.floor(runs / 3) + 1}, Run ${runs % 3 + 1}/3</b><div>${P5[wkn]}</div></div>`;
+<div class="c"><h2>5 km programme</h2><div class="mu">${runs} run(s) · ${r1(km)} km total</div><b style="display:block;margin:6px 0 2px">Next: Week ${Math.floor(runs / 3) + 1}, Run ${runs % 3 + 1}/3</b><div>${P5[wkn]}</div><button class="g sm" style="margin-top:8px" onclick="speakCue('Next session: ' + P5[${wkn}])">🔊 Hear Voice Cue</button></div>`;
 }
 
 // ─── 12. INTERACTIVE REPORTS TAB ──────────────────────────────────────────────
@@ -1146,6 +1346,13 @@ function reports() {
     return `<rect x="${x}" y="${108 - h}" width="${w}" height="${Math.max(2, h)}" rx="4" fill="${k > S.set.kcal ? 'var(--rd)' : 'var(--ac)'}" opacity="${activeBarIdx === i ? 1 : .82}" style="cursor:pointer" onclick="pickBar(${i})"/>${repRange === 7 || i % 2 === 0 ? `<text x="${x + w / 2}" y="120" font-size="9" text-anchor="middle" fill="var(--mu)">${d.slice(8)}</text>` : ''}`;
   }).join('')}<line x1="6" x2="294" y1="${108 - S.set.kcal / mx * 98}" y2="${108 - S.set.kcal / mx * 98}" stroke="var(--mu)" stroke-dasharray="3"/></svg>
 <div class="chart-tip" id="rep-tip"><span class="mu">Tap any bar for macros</span><span class="mu">Dashed = ${S.set.kcal} kcal</span></div></div>
+<div class="c"><h2>30-Day Consistency Heatmap (tap day to view)</h2>
+<div class="hm-grid">${daysN(30).map(d => {
+  const k = T(d).k, has = S.food.some(x => x.date === d);
+  const cls = !has ? '' : k > S.set.kcal ? 'over' : S.dc[d] ? 'ok' : 'part';
+  return `<div class="hm-cell ${cls}" onclick="vd='${d}';go('Log')">${d.slice(8)}</div>`;
+}).join('')}</div>
+<div class="mu">Green = complete & on target · Amber = partial · Red = over target</div></div>
 <div class="c"><h2>Averages (complete/logged days only)</h2><div class="g2"><div><b class="num-tab">${A(cd, x => T(x).k, '')}</b><div class="mu">kcal/day · ${cd.length} complete</div></div><div><b class="num-tab">${A(cd, x => T(x).p, ' g')}</b><div class="mu">protein/day</div></div><div><b class="num-tab">${A(sd, steps, '')}</b><div class="mu">steps/day · ${sd.length}d</div></div><div><b class="num-tab">${A(ad, burned, '')}</b><div class="mu">kcal burned/day</div></div></div></div>`;
 }
 
@@ -1213,15 +1420,39 @@ function imp() {
 // ─── 14. NAVIGATION & INIT ────────────────────────────────────────────────────
 function go(t) { FitTrackNative.haptic('light'); tab = t; msg = ''; menu = 0; anim = 1; scrollTo(0, 0); render(); }
 function setTheme(t) { S.set.theme = t; save(); theme(); render(); }
-function theme() { document.documentElement.dataset.theme = S.set.theme; }
+const THEME_BG = { dark: '#060908', ocean: '#050a14', sunset: '#120806', violet: '#0b0714', light: '#e9f1ee' };
+function theme() {
+  document.documentElement.dataset.theme = S.set.theme;
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute('content', THEME_BG[S.set.theme] || '#060908');
+}
 function toast(m, k) { const e = document.getElementById('ts'); e.className = 'ts show ' + (k || ''); e.textContent = m; clearTimeout(toast.t); toast.t = setTimeout(() => { e.className = 'ts'; }, 2400); }
 function render() {
   const P = { Today: today, Log: log, Weight: weight, Coach: coach, Steps: stepsTab, Reports: reports, Settings: settings };
   document.getElementById('app').innerHTML = hdr() + `<main class="${anim ? 'in' : ''}">${P[tab]()}</main>`;
   anim = 0;
   document.getElementById('nv').innerHTML = NAV.map(([k, i, l]) => `<button class="${k === tab ? 'on' : ''}" aria-label="${l || k}" onclick="go('${k}')">${ic(i)}<span>${l || k}</span></button>`).join('');
-  if (tab === 'Steps') setTimeout(() => initLiveMap(), 20);
+  if (tab === 'Steps') setTimeout(() => { initLiveMap(); attachSlideFinish(); }, 20);
+  if (tab === 'Log') setTimeout(() => attachLogSwipe(), 20);
 }
+
+
+(function initBackHandler() {
+  const App = FitTrackNative.plugin('App');
+  if (App && App.addListener) {
+    try {
+      App.addListener('backButton', ({ canGoBack }) => {
+        const sh = document.getElementById('sh');
+        if (sh && sh.classList.contains('open')) return closeSheet();
+        if (gpsState.active && gpsState.hud) { gpsState.hud = false; return render(); }
+        if (menu) { menu = 0; return render(); }
+        if (tab !== 'Today') return go('Today');
+        if (canGoBack) window.history.back();
+        else if (App.exitApp) App.exitApp();
+      });
+    } catch (_) {}
+  }
+})();
 
 theme();
 try { render(); } catch (e) {}
