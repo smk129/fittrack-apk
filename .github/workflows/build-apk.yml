@@ -20,6 +20,7 @@ jobs:
           mkdir -p www
           if [ -f index.html ]; then cp index.html www/index.html; fi
           sed -i 's/gemini-2.5-flash/gemini-3.8-flash/g' www/index.html
+          python3 -c 'import re; p="www/index.html"; s=open(p).read(); s=re.sub(r"if \(Health\.queryAggregated\).*?S\.ps\[d\] = Math\.max\(S\.ps\[d\] \|\| 0, Math\.round\(total\)\);", "const res=await Health.readSamples({dataType:\"steps\",startDate:start.toISOString(),endDate:now.toISOString(),limit:1000});const by={};(res&&res.samples||[]).forEach(x=>{const k=x.sourceName||x.sourceId||\"Phone\";by[k]=(by[k]||0)+(Number(x.value)||0)});const best=Object.values(by).sort((a,b)=>b-a)[0]||0;const d=td();S.ps[d]=Math.round(best);", s, flags=re.S); open(p,"w").write(s)'
           npm install
           npx cap add android
           sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 26/' android/variables.gradle
