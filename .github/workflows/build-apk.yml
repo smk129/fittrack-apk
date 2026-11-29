@@ -19,6 +19,7 @@ jobs:
         run: |
           mkdir -p www
           if [ -f index.html ]; then cp index.html www/index.html; fi
+          sed -i 's/gemini-2.5-flash/gemini-3.8-flash/g' www/index.html
           npm install
           npx cap add android
           sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 26/' android/variables.gradle
