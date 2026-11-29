@@ -1,0 +1,22 @@
+{
+  "appId": "com.fittrack.pro",
+  "appName": "FitTrack",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#090c0b"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "launchAutoHide": true,
+      "backgroundColor": "#090c0b",
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_launcher",
+      "iconColor": "#34d399"
+    }
+  }
+}

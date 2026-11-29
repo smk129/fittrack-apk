@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>FitTrack Pro</title>
+<meta name="theme-color" content="#090c0b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="color-scheme" content="light dark">
+<style>
+:root{
+  --bg:#090c0b;--bg2:#0e1412;--card:#131917;--card2:#19211e;--bd:rgba(255,255,255,.08);--bd2:rgba(255,255,255,.14);
+  --tx:#f1f5f3;--mu:#8a9991;--ac:#34d399;--ac2:#10b981;--ac-glow:rgba(52,211,153,.16);
+  --kc:#fbbf24;--wt:#38bdf8;--rc:#a78bfa;--rd:#f87171;--rd-bg:rgba(248,113,113,.14);
+  --sh:0 1px 0 rgba(255,255,255,.05) inset,0 12px 32px rgba(0,0,0,.45);
+  --glass:rgba(19,25,23,.82);
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#f3f6f4;--bg2:#e8eeeb;--card:#ffffff;--card2:#f0f4f2;--bd:rgba(17,24,21,.08);--bd2:rgba(17,24,21,.15);
+  --tx:#0f1714;--mu:#5a6b62;--ac:#059669;--ac2:#047857;--ac-glow:rgba(5,150,105,.12);
+  --kc:#d97706;--wt:#0284c7;--rc:#7c3aed;--rd:#dc2626;--rd-bg:rgba(220,38,38,.1);
+  --sh:0 1px 2px rgba(0,0,0,.04),0 10px 28px rgba(15,23,20,.06);
+  --glass:rgba(255,255,255,.86);
+  color-scheme:light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;overflow-x:hidden;background:var(--bg);color:var(--tx);font:15px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:env(safe-area-inset-top,0px) 0 calc(96px + env(safe-area-inset-bottom,0px));background-image:radial-gradient(circle at 50% -10%,var(--ac-glow),transparent 55%)}
+.num-tab{font-variant-numeric:tabular-nums}
+#app{max-width:540px;margin:auto;padding:14px 16px 24px;overflow-wrap:anywhere}
+h1{font-size:26px;font-weight:750;line-height:1.18;margin:2px 0 16px;letter-spacing:-.025em}
+h2{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:0 0 12px;color:var(--mu)}
+
+/* Header */
+.hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.lg{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:700;letter-spacing:-.015em}
+.lm{width:30px;height:30px;border-radius:10px;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#03150e;display:grid;place-items:center;box-shadow:0 4px 14px var(--ac-glow)}
+.hr{display:flex;align-items:center;gap:8px}
+.pill{font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:99px;background:var(--card2);color:var(--mu);border:1px solid var(--bd);display:inline-flex;align-items:center;gap:5px}
+.pill.ok{background:var(--ac-glow);color:var(--ac);border-color:rgba(52,211,153,.28)}
+.pill.warn{background:var(--rd-bg);color:var(--rd);border-color:rgba(248,113,113,.28)}
+.ib{width:40px;height:40px;padding:0;border-radius:12px;background:var(--card2);color:var(--tx);display:grid;place-items:center;border:1px solid var(--bd);cursor:pointer}
+
+/* Dropdown Menu */
+.mn{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--bd2);border-radius:16px;box-shadow:var(--sh);margin-bottom:16px;overflow:hidden;animation:fi .18s ease-out}
+.mn button{background:none;color:var(--tx);text-align:left;border-radius:0;padding:14px 16px;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center;font-weight:500}
+.mn button:last-child{border-bottom:0}
+
+/* Cards & Layout */
+.c{background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:16px;margin-bottom:14px;box-shadow:var(--sh);position:relative}
+.c.ai{border-color:rgba(52,211,153,.28);background:linear-gradient(160deg,var(--ac-glow),transparent 58%),var(--card)}
+.r{display:flex;align-items:center;gap:8px}.sp{justify-content:space-between}
+.mu{color:var(--mu);font-size:13px}.big{font-size:30px;font-weight:750;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-top:8px}
+.g3 b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.g3 span{font-size:11.5px;color:var(--mu)}
+
+/* Inputs & Buttons */
+input,select,textarea{background:var(--card2);color:var(--tx);border:1px solid var(--bd);border-radius:14px;padding:11px 13px;font:inherit;width:100%;min-height:44px;transition:border-color .15s}
+textarea{height:92px;margin:8px 0;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#03150e;border:0;border-radius:14px;padding:11px 16px;font:inherit;font-weight:650;min-height:44px;cursor:pointer;transition:transform .12s,opacity .12s,background .15s}
+button:active{transform:scale(.96);opacity:.88}
+button.g{background:var(--card2);color:var(--tx);border:1px solid var(--bd);font-weight:600}
+button.x{background:none;color:var(--rd);padding:4px 10px;min-height:36px;border:0;font-weight:600}
+button.sm{min-height:36px;padding:6px 12px;font-size:12.5px;border-radius:11px}
+
+.chips{display:flex;gap:7px;flex-wrap:wrap}.chips button{padding:7px 13px;font-size:12.5px;min-height:36px;border-radius:99px}
+.row{padding:11px 0;border-top:1px solid var(--bd)}.row:first-child{border:0}
+.bar{height:8px;background:var(--card2);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac);border-radius:99px;transition:width .45s cubic-bezier(.22,1,.36,1)}
+
+/* Hero Gauge */
+.hero{text-align:center;padding-top:18px;background:linear-gradient(180deg,rgba(52,211,153,.06),transparent 60%),var(--card)}
+.gz{width:100%;max-width:280px}
+.trk,.val{fill:none;stroke-width:13;stroke-linecap:round}
+.trk{stroke:var(--card2)}.val{stroke:var(--ac);transition:stroke-dasharray .6s cubic-bezier(.22,1,.36,1)}
+.val.over{stroke:var(--rd)}
+.hv{margin-top:-58px;position:relative}.num{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.hv+.g3{margin-top:24px}
+
+/* Macro Rings */
+.mg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mr{text-align:center}.mr svg{transform:rotate(-90deg)}
+.rt,.rv{fill:none;stroke-width:6;stroke-linecap:round}.rt{stroke:var(--card2)}
+.rv{transition:stroke-dasharray .6s cubic-bezier(.22,1,.36,1)}
+.mr b{display:block;font-size:15px;font-variant-numeric:tabular-nums;margin-top:2px}
+.mr span{font-size:11px;color:var(--mu);display:block;line-height:1.25}
+
+/* Tiles */
+.tl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.tl .c{margin:0;padding:14px}.tl b{font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.tl .mu{font-size:12px}
+
+/* Insights */
+.ins{display:flex;gap:11px;padding:10px 0;border-top:1px solid var(--bd);font-size:13.5px;align-items:flex-start}
+.ins:first-of-type{border:0}.ins i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--mu)}
+.ins.warn i{background:var(--rd)}.ins.tip i{background:var(--kc)}.ins.ok i{background:var(--ac)}
+
+/* Form Rows & Segmented Controls */
+.fl{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:8px 0}
+.fl span{flex:1;font-size:14px}.fl div{display:flex;align-items:center;gap:8px;width:148px}
+.fl em{font-style:normal;color:var(--mu);font-size:12px;width:38px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card2);padding:4px;border-radius:14px;border:1px solid var(--bd)}
+.seg button{background:none;color:var(--mu);min-height:38px;padding:6px 10px;font-size:13px;border-radius:10px}
+.seg button.on{background:var(--card);color:var(--tx);box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.seg3{grid-template-columns:1fr 1fr 1fr}
+
+/* Interactive Chart Container */
+.chart-wrap{position:relative;user-select:none;touch-action:pan-y}
+.chart-tip{display:flex;justify-content:space-between;align-items:center;background:var(--card2);border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin-top:8px;font-size:12.5px;min-height:36px}
+
+/* Floating Action Button */
+.fab{position:fixed;right:max(16px,calc(50% - 254px));bottom:calc(80px + env(safe-area-inset-bottom,0px));width:54px;height:54px;border-radius:18px;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#03150e;display:grid;place-items:center;box-shadow:0 8px 24px rgba(16,185,129,.35);z-index:6;border:0;padding:0;min-height:0}
+
+/* Bottom Nav */
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--bd);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+nav button{flex:1;max-width:96px;background:none;color:var(--mu);padding:6px 0;font-size:11px;font-weight:500;display:flex;flex-direction:column;align-items:center;gap:3px;border-radius:12px;min-height:46px}
+nav button.on{color:var(--ac);font-weight:650}
+
+/* Swipeable Bottom Sheet */
+#sh{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);display:none;align-items:flex-end;justify-content:center;z-index:20;opacity:0;transition:opacity .2s}
+#sh.open{display:flex;opacity:1}
+#sh-card{background:var(--card);border:1px solid var(--bd2);border-bottom:0;width:100%;max-width:540px;border-radius:26px 26px 0 0;padding:10px 18px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 40px rgba(0,0,0,.45);transform:translateY(0);transition:transform .22s cubic-bezier(.22,1,.36,1);max-height:88vh;overflow-y:auto;touch-action:pan-y}
+.grab{width:40px;height:5px;border-radius:99px;background:var(--bd2);margin:0 auto 14px;cursor:grab}
+
+/* Toast */
+.ts{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translate(-50%,-16px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:.22s;z-index:30;max-width:90%;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.ts.show{opacity:1;transform:translate(-50%,0)}.ts.err{background:var(--rd);color:#fff}
+
+/* Combo badge */
+.badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--ac-glow);color:var(--ac);display:inline-block}
+.in{animation:fi .22s ease-out}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<button class="fab" id="fabBtn" aria-label="Quick log" onclick="openQuickFab()">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+<div id="sh" onclick="if(event.target===this)closeSheet()"></div>
+<div id="ts" role="status" aria-live="polite"></div>
+<nav id="nv"></nav>
+
+<script>
+// ─── 1. CAPACITOR & NATIVE BRIDGE (FitTrackNative) ────────────────────────────
+const FitTrackNative = {
+  isNative() {
+    try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); }
+    catch (e) { return false; }
+  },
+  plugin(name) {
+    try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || null; }
+    catch (e) { return null; }
+  },
+  async haptic(type = 'light') {
+    const Haptics = this.plugin('Haptics');
+    if (Haptics) {
+      try {
+        if (type === 'success') await Haptics.notification({ type: 'SUCCESS' });
+        else await Haptics.impact({ style: type === 'medium' ? 'MEDIUM' : 'LIGHT' });
+        return;
+      } catch (e) {}
+    }
+    if (navigator.vibrate) {
+      try { navigator.vibrate(type === 'success' ? [12, 30, 18] : type === 'medium' ? 18 : 8); } catch (e) {}
+    }
+  },
+  async syncHealthConnect() {
+    const HC = this.plugin('HealthConnect');
+    if (HC) {
+      try {
+        const res = await HC.readTodaySummary();
+        if (res && typeof res.steps === 'number') {
+          const d = td();
+          S.ps[d] = Math.max(S.ps[d] || 0, res.steps);
+          save();
+          toast(`Health Connect synced: ${res.steps} steps`);
+          render();
+          return true;
+        }
+      } catch (e) {
+        toast('Health Connect permission needed in Android settings', 'err');
+        return false;
+      }
+    }
+    toast('Browser preview: Health Connect activates inside Capacitor APK');
+    return false;
+  },
+  async scheduleReminders(cfg) {
+    const LN = this.plugin('LocalNotifications');
+    if (LN) {
+      try {
+        await LN.requestPermissions();
+        const notifs = [];
+        if (cfg.weighIn) notifs.push({ id: 101, title: 'Morning Weigh-in', body: 'Log your weight to keep your 21-day trend accurate.', schedule: { on: { hour: 7, minute: 30 }, repeats: true } });
+        if (cfg.water) notifs.push({ id: 102, title: 'Hydration Check', body: 'Grab 250 ml of water to stay on target.', schedule: { on: { hour: 15, minute: 0 }, repeats: true } });
+        if (cfg.dinner) notifs.push({ id: 103, title: 'Close Your Day', body: 'Log dinner and mark today complete in FitTrack.', schedule: { on: { hour: 21, minute: 0 }, repeats: true } });
+        await LN.schedule({ notifications: notifs });
+        toast('Native Android reminders scheduled');
+        return true;
+      } catch (e) { toast('Notification permission denied', 'err'); return false; }
+    }
+    toast('Reminder preferences saved (activates as push alerts in APK)');
+    return true;
+  },
+  async exportFile(filename, content, mime) {
+    const FS = this.plugin('Filesystem');
+    const Share = this.plugin('Share');
+    if (FS && Share) {
+      try {
+        const res = await FS.writeFile({ path: filename, data: content, directory: 'CACHE', encoding: 'utf8' });
+        await Share.share({ title: filename, url: res.uri });
+        return true;
+      } catch (e) {}
+    }
+    try {
+      const blob = new Blob([content], { type: mime || 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return true;
+    } catch (e) { return false; }
+  }
+};
+
+// ─── 2. FOOD DATABASE (160+ Indian & Everyday Foods) ───────────────────────────
+const FOODS = `Idli|piece (40 g)|58,2,12,.4,.4
+Dosa|piece|135,3,22,4,1
+Masala dosa|piece|220,5,32,8,2
+Set dosa|piece|100,2.5,17,2.5,.5
+Rava dosa|piece|150,3,22,5,1
+Pesarattu|piece|130,6,18,3.5,2.5
+Uttapam|piece|170,5,27,5,2
+Medu vada|piece|150,5,15,8,2
+Pongal|katori (150 g)|210,5,32,7,1.5
+Upma|katori (150 g)|190,4,29,6,2
+Poori|piece|120,2,15,6,.7
+Chapati|piece|100,3,18,2,2.2
+Phulka|piece|80,2.7,16,.5,2
+Paratha plain|piece|180,4,25,7,2.5
+Aloo paratha|piece|250,5,35,10,3
+Parotta|piece|260,5,34,11,1.5
+Appam|piece|120,2,22,2.5,.5
+Idiyappam|piece|70,1.5,15,.3,.4
+Puttu|cup (100 g)|150,3,30,1.5,1.5
+White rice (cooked)|cup (150 g cooked)|195,4,42,.5,.6
+Brown rice (cooked)|cup (150 g cooked)|165,3.5,35,1.3,2.5
+Curd rice|katori (150 g)|180,5,28,5,.5
+Lemon rice|katori (150 g)|220,4,36,7,1.5
+Tamarind rice|katori (150 g)|230,4,38,7,1.8
+Tomato rice|katori (150 g)|200,4,35,5,1.5
+Sambar rice|katori (150 g)|210,6,36,4,3
+Khichdi|katori (150 g)|180,6,30,4,2
+Veg biryani|100 g|150,3.5,24,5,1.5
+Chicken biryani|100 g|200,8,24,8,.8
+Mutton biryani|100 g|220,9,23,10,.8
+Egg biryani|100 g|180,6.5,24,6.5,1
+Veg fried rice|katori (150 g)|240,5,38,8,1.5
+Hakka noodles|katori (150 g)|250,6,40,8,2
+Sambar|katori (150 g)|80,4,11,2.5,2.5
+Rasam|katori (150 g)|40,1.5,7,1,.8
+Dal tadka|katori (150 g)|150,7,19,5,4
+Dal plain|katori (150 g)|120,7,18,2,4
+Rajma|katori (150 g)|170,8,25,4,6
+Chole|katori (150 g)|200,9,28,6,7
+Kootu|katori (150 g)|110,4,12,5,3.5
+Veg poriyal|katori (100 g)|90,2,9,5,3
+Avial|katori (150 g)|130,3,10,9,3
+Vathal kuzhambu|katori (150 g)|100,2,14,4,2
+Mor kuzhambu|katori (150 g)|90,3,8,5,.5
+Chicken curry|katori (150 g)|200,18,6,12,1
+Chicken 65|100 g|290,20,10,19,.8
+Chicken fry|100 g|260,25,5,15,.5
+Tandoori chicken|100 g|180,25,4,7,.5
+Grilled chicken breast|100 g|165,31,0,3.6,0
+Mutton curry|katori (150 g)|250,20,5,17,1
+Fish fry|100 g|220,20,6,13,.5
+Fish curry|katori (150 g)|160,17,5,8,.8
+Prawn masala|katori (150 g)|150,17,6,7,1
+Whole egg (boiled)|piece|78,6.3,.6,5.3,0
+Egg omelette|2 eggs|190,13,2,14,0
+Egg curry|1 egg + gravy|150,8,6,10,1
+Egg white|piece|17,3.6,.2,0,0
+Paneer|100 g|265,18,1.2,21,0
+Paneer butter masala|katori (150 g)|300,10,10,24,1.5
+Palak paneer|katori (150 g)|220,10,8,16,2.5
+Tofu|100 g|76,8,2,4.8,.3
+Soya chunks (dry)|30 g|104,15.6,9,.2,4
+Milk (full fat)|glass (200 ml)|125,6.5,9.5,7,0
+Milk (toned)|glass (200 ml)|110,6,9.5,5,0
+Curd|katori (150 g)|90,5,6,5,0
+Buttermilk|glass (200 ml)|40,2,4,1.5,0
+Sweet lassi|glass (200 ml)|200,5,30,6,0
+Raita|katori (100 g)|70,3,6,3.5,.5
+Tea (milk+sugar)|cup (150 ml)|60,1.5,9,2,0
+Coffee (milk+sugar)|cup (150 ml)|70,2,9,3,0
+Filter coffee|cup (150 ml)|80,2.5,10,3,0
+Black coffee/tea|cup|5,.3,.7,0,0
+Sugar|tsp (5 g)|20,0,5,0,0
+Jaggery|10 g|38,0,9.5,0,0
+Ghee|tsp|45,0,0,5,0
+Oil|tsp|40,0,0,4.5,0
+Butter|tsp|36,0,0,4,0
+Peanuts|30 g|170,7.7,5,14,2.5
+Almonds|10 pieces|70,2.5,2.5,6,1.5
+Cashew|10 g|55,1.8,3,4.4,.3
+Dates|piece|20,.2,5,0,.6
+Raisins|10 g|30,.3,8,0,.4
+Peanut butter|tbsp|95,4,3,8,1
+Roasted chana|30 g|110,6,18,1.5,5
+Sundal|katori (100 g)|150,7,22,4,6
+Sprouts (moong)|katori (100 g)|60,5,10,.4,3
+Banana|piece|105,1.3,27,.4,3
+Apple|piece|95,.5,25,.3,4.4
+Orange|piece|62,1.2,15,.2,3
+Mango|cup (165 g)|100,1.4,25,.6,2.6
+Papaya|cup (140 g)|60,.9,15,.2,2.5
+Watermelon|cup (150 g)|46,.9,11.5,.2,.6
+Guava|piece|68,2.6,14,1,5.4
+Grapes|cup (150 g)|100,1,27,.2,1.4
+Pomegranate|katori (100 g)|130,3,29,2,7
+Coconut (fresh)|30 g|106,1,5,10,2.7
+Coconut water|glass (250 ml)|45,1.7,9,.5,2.6
+Cucumber|cup|16,.7,3.8,.1,.5
+Tomato|piece|22,1.1,4.8,.2,1.5
+Carrot|piece|25,.6,6,.1,1.7
+Onion|piece|44,1.2,10,.1,1.9
+Potato (boiled)|piece (150 g)|115,2.7,26,.1,3
+Sweet potato|100 g|86,1.6,20,.1,3
+Green salad|bowl|40,2,8,.3,3
+Oats (cooked)|katori (150 g)|150,5,27,3,4
+Corn flakes|cup (30 g)|110,2,25,.2,1
+White bread|slice|75,2.5,14,1,.6
+Brown bread|slice|70,3,12,1,2
+Veg sandwich|piece|200,6,30,6,3
+Burger|piece|300,13,32,13,2
+Pizza|slice|285,12,36,10,2
+Pasta (cooked)|cup|220,8,43,1.3,2.5
+Maggi noodles|pack (70 g)|310,6.5,43,13,2
+Samosa|piece|260,4,30,14,2.5
+Pakoda|50 g|160,4,14,10,2.5
+Bonda|piece|130,3,15,7,1.5
+Bajji|piece|90,2,9,5,1
+Vada pav|piece|290,6,40,12,2
+Pav bhaji|plate|400,9,55,16,5
+Pani puri|6 pieces|200,4,30,7,2
+Bhel puri|plate|250,6,40,8,3
+Dahi vada|piece|130,5,14,6,1
+Murukku|30 g|150,2.5,18,8,1
+Mixture|30 g|165,4,13,11,1.5
+Potato chips|30 g|160,2,15,10,1
+Fryums (fried)|10 g|50,.5,8,2,.3
+Papad (roasted)|piece|35,2.5,5,.3,1
+Marie biscuit|piece|30,.5,5,.8,.1
+Cream biscuit|piece|60,.6,9,2.5,.2
+Laddoo|100 g|400,6,55,17,2
+Jangiri|piece (40 g)|150,1,24,6,.2
+Gulab jamun|piece|150,2,22,6,.3
+Jalebi|piece (30 g)|130,1,23,4,.2
+Sweets (generic)|piece (40 g)|170,2,25,7,.3
+Halwa|100 g|300,3,45,12,.5
+Payasam|katori (150 g)|200,4,32,6,.3
+Rasgulla|piece|120,3,25,1,0
+Mysore pak|piece (30 g)|170,2,15,11,.3
+Cake (slice)|slice|290,3.5,40,13,.8
+Ice cream|scoop|140,2.3,16,7,.4
+Dark chocolate|10 g|55,.8,4.5,3.5,1
+Cola|can (330 ml)|140,0,35,0,0
+Packaged juice|glass (200 ml)|110,.5,26,.2,.3
+Sugarcane juice|glass (250 ml)|180,.3,45,0,0
+Whey protein|scoop|120,24,3,1.5,0
+Coconut chutney|2 tbsp|50,1,3,4,1
+Pickle|tsp|15,.2,1,1.3,.3`.split('\n').map(l => { const [n, u, v] = l.split('|'); return { n, u, b: v.split(',').map(Number) }; });
+
+// ─── 3. STATE & STORAGE ───────────────────────────────────────────────────────
+const K = 'fittrack2', td = () => new Date().toLocaleDateString('en-CA'), uid = () => Math.random().toString(36).slice(2, 9);
+const DEFAULT_COMBOS = [
+  { id: 'c_idli', name: 'South Indian Breakfast', meal: 'Breakfast', items: [{ n: 'Idli', q: 3, u: 'piece (40 g)', b: [58,2,12,.4,.4] }, { n: 'Sambar', q: 1, u: 'katori (150 g)', b: [80,4,11,2.5,2.5] }, { n: 'Filter coffee', q: 1, u: 'cup (150 ml)', b: [80,2.5,10,3,0] }] },
+  { id: 'c_prot', name: 'Post-Workout Shake + Eggs', meal: 'Evening snack', items: [{ n: 'Whey protein', q: 1, u: 'scoop', b: [120,24,3,1.5,0] }, { n: 'Whole egg (boiled)', q: 2, u: 'piece', b: [78,6.3,.6,5.3,0] }] }
+];
+const DEF = {
+  set: { kcal: 1700, p: 115, c: 180, f: 50, fi: 25, w: 3000, st: 10000, start: 73.4, tgt: 68.5, lt: 63, maint: 1988, theme: 'dark', rem: { weighIn: true, water: true, dinner: true } },
+  food: [], wt: [], wa: [], ac: [], ph: [], ps: {}, dc: {}, cu: [], combos: DEFAULT_COMBOS, on: 0
+};
+let S;
+try {
+  S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(K) || '{}'));
+  S.set = Object.assign({}, DEF.set, S.set);
+  S.set.rem = Object.assign({}, DEF.set.rem, S.set.rem);
+  if (!Array.isArray(S.combos)) S.combos = JSON.parse(JSON.stringify(DEFAULT_COMBOS));
+} catch (e) { S = JSON.parse(JSON.stringify(DEF)); }
+const save = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
+if (!Array.isArray(S.ph)) {
+  try { localStorage.setItem(K + '_bak', localStorage.getItem(K) || ''); } catch (e) {}
+  S.ps = Object.assign({}, S.ps, S.ph && typeof S.ph === 'object' ? S.ph : {});
+  S.ph = [];
+}
+S.ps = S.ps || {}; S.dc = S.dc || {}; save();
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const r1 = x => Math.round(x * 10) / 10, r0 = Math.round;
+let tab = 'Today', vd = td(), q = '', pick = null, msg = '', logSub = 'search', repRange = 7;
+let menu = 0, anim = 1, activeWtIdx = null, activeBarIdx = null;
+const TABS = ['Today', 'Log', 'Weight', 'Coach', 'Steps', 'Reports', 'Settings'];
+
+// ─── 4. SWIPEABLE BOTTOM SHEET & IN-PAGE CONFIRM ──────────────────────────────
+let sheetConfirmCb = null;
+function openSheet(html) {
+  const sh = document.getElementById('sh');
+  sh.innerHTML = `<div id="sh-card"><div class="grab" id="sh-grab"></div>${html}</div>`;
+  sh.style.display = 'flex';
+  requestAnimationFrame(() => sh.classList.add('open'));
+  attachSheetSwipe();
+}
+function closeSheet() {
+  const sh = document.getElementById('sh');
+  const card = document.getElementById('sh-card');
+  if (card) card.style.transform = 'translateY(100%)';
+  sh.classList.remove('open');
+  setTimeout(() => { sh.style.display = 'none'; sh.innerHTML = ''; }, 210);
+}
+function attachSheetSwipe() {
+  const card = document.getElementById('sh-card');
+  if (!card) return;
+  let startY = 0, curY = 0, dragging = false;
+  card.addEventListener('pointerdown', e => {
+    if (card.scrollTop > 4 && e.target.id !== 'sh-grab') return;
+    if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName)) return;
+    startY = e.clientY; curY = 0; dragging = true;
+    card.style.transition = 'none';
+  });
+  card.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dy = Math.max(0, e.clientY - startY);
+    curY = dy;
+    card.style.transform = `translateY(${dy}px)`;
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    card.style.transition = 'transform .22s cubic-bezier(.22,1,.36,1)';
+    if (curY > 90) closeSheet();
+    else card.style.transform = 'translateY(0)';
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+}
+function askConfirm(title, body, okLabel, onOk) {
+  sheetConfirmCb = onOk;
+  openSheet(`<b>${esc(title)}</b><p class="mu" style="margin:8px 0 16px">${esc(body)}</p><div class="g2"><button class="g" onclick="closeSheet()">Cancel</button><button onclick="const cb=sheetConfirmCb;closeSheet();if(cb)cb()">${esc(okLabel || 'Confirm')}</button></div>`);
+}
+
+// ─── 5. CORE METRICS & ANALYTICS ──────────────────────────────────────────────
+function T(d) { const o = { k: 0, p: 0, c: 0, f: 0, fi: 0 }; S.food.filter(x => x.date === d).forEach(x => { o.k += x.k; o.p += x.p; o.c += x.c; o.f += x.f; o.fi += x.fi; }); return o; }
+const water = d => S.wa.filter(x => x.date === d).reduce((a, x) => a + x.ml, 0);
+const steps = d => Math.max(S.ac.filter(x => x.date === d).reduce((a, x) => a + (x.steps || 0), 0), S.ps[d] || 0);
+const lastW = () => { const w = sortedW(); return w.length ? w[w.length - 1].kg : S.set.start; };
+const dd = (a, b) => (new Date(b) - new Date(a)) / 864e5;
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const sortedW = () => [...S.wt].sort((a, b) => a.date < b.date ? -1 : 1);
+const fmt = x => { const d = new Date(); d.setDate(d.getDate() + Math.round(x)); return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); };
+const cdays = () => Object.keys(S.dc).filter(d => S.dc[d] && d <= td() && S.food.some(x => x.date === d)).sort();
+const wAvg = (f, t) => { const r = sortedW().filter(x => { const a = dd(x.date, td()); return a >= f && a < t; }); return r.length ? { v: avg(r.map(x => x.kg)), n: r.length } : null; };
+function slope() {
+  const w = sortedW().filter(x => dd(x.date, td()) <= 21);
+  if (w.length < 3 || dd(w[0].date, w[w.length - 1].date) < 7) return null;
+  const xs = w.map(x => dd(w[0].date, x.date)), ys = w.map(x => x.kg), mx = avg(xs), my = avg(ys);
+  let sxx = 0, sxy = 0, ss = 0;
+  xs.forEach((x, i) => { sxx += (x - mx) ** 2; sxy += (x - mx) * (ys[i] - my); });
+  if (!sxx) return null;
+  const b = sxy / sxx;
+  xs.forEach((x, i) => ss += (ys[i] - my - b * (x - mx)) ** 2);
+  return { b, se: Math.sqrt(ss / Math.max(1, w.length - 2) / sxx), n: w.length };
+}
+function maintEst() {
+  const cd = cdays().filter(d => dd(d, td()) <= 21), s = slope();
+  return cd.length >= 7 && s ? { v: r0(avg(cd.map(d => T(d).k)) - s.b * 7700), est: 1, n: cd.length } : { v: S.set.maint, est: 0 };
+}
+function proj() {
+  const a = wAvg(0, 7), s = slope(), cur = a ? a.v : lastW(), left = cur - S.set.tgt;
+  if (left <= 0) return { t: 'Goal reached.', cf: '-' };
+  if (!s) return { t: 'Not enough weigh-ins (need 3+ across 7+ days).', cf: 'Low' };
+  const cf = s.n >= 8 && s.se * 7 < .25 ? 'High' : s.n >= 5 ? 'Medium' : 'Low';
+  if (s.b > -.003) return { t: 'Trend is flat or rising, so no date can be projected.', cf };
+  const lo = left / (-s.b + 1.96 * s.se), hi = -s.b - 1.96 * s.se > .001 ? left / (-s.b - 1.96 * s.se) : null;
+  return { t: `${fmt(lo)} to ${hi ? fmt(hi) : 'open-ended'} (central ${fmt(left / -s.b)})`, cf, rate: -s.b * 7 };
+}
+const load = (f, t) => S.ac.filter(x => { const a = dd(x.date, td()); return a >= f && a < t && x.rpe; }).reduce((a, x) => a + x.min * x.rpe, 0);
+const MET = { 'Walking': 3.5, 'Running (easy)': 8.3, 'Running (fast)': 11, 'Badminton (casual)': 4.5, 'Badminton (match)': 7, 'Home workout': 5 };
+const burn = x => x.kcal != null ? x.kcal : r0((MET[x.type] || 3.5) * lastW() * (x.min || 0) / 60);
+const burned = d => S.ac.filter(x => x.date === d).reduce((a, x) => a + burn(x), 0);
+function daysN(n) { const o = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); o.push(d.toLocaleDateString('en-CA')); } return o; }
+
+// ─── 6. UI HELPERS & ICONS ────────────────────────────────────────────────────
+const bar = (l, v, t, col) => `<div style="margin:8px 0"><div class="r sp mu"><span>${l}</span><span class="num-tab">${r0(v)} / ${t}</span></div><div class="bar"><i style="width:${Math.min(100, t ? v / t * 100 : 0)}%;${col ? 'background:' + col : ''}"></i></div></div>`;
+const ICO = {
+  home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  book: '<path d="M4 4h11a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4zM4 16a4 4 0 0 1 4-4h11"/>',
+  scale: '<circle cx="12" cy="12" r="9"/><path d="M8.5 9.5a5 5 0 0 1 7 0M12 13l2.5-2.5"/>',
+  spark: '<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>',
+  act: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+};
+const ic = (n, z) => `<svg width="${z || 21}" height="${z || 21}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
+const NAV = [['Today', 'home'], ['Log', 'book'], ['Weight', 'scale'], ['Coach', 'spark'], ['Steps', 'act', 'Activity']], TT = { Log: 'Food diary', Weight: 'Weight', Coach: 'Coach', Steps: 'Activity', Reports: 'Reports', Settings: 'Settings' };
+
+function hdr() {
+  const h = new Date().getHours(), dn = S.dc[td()];
+  const nativeTag = FitTrackNative.isNative() ? '<span class="pill ok">APK</span>' : '';
+  return `<header class="hd"><div class="lg"><span class="lm">${ic('act', 16)}</span><span>FitTrack</span>${nativeTag}</div><div class="hr"><span class="pill ${dn ? 'ok' : ''}">${dn ? 'Complete' : 'In progress'}</span><button class="ib" aria-label="Menu" onclick="FitTrackNative.haptic();menu=!menu;render()">${ic('user', 19)}</button></div></header>${menu ? `<div class="mn"><button onclick="go('Reports')"><span>Reports & Trends</span><span class="mu">›</span></button><button onclick="go('Settings')"><span>Settings, Reminders & APK</span><span class="mu">›</span></button></div>` : ''}<div class="mu">${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1>${tab === 'Today' ? (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') : TT[tab]}</h1>`;
+}
+function mring(v, t, col, l, u) {
+  return `<div class="mr"><svg viewBox="0 0 56 56" width="56" height="56"><circle cx="28" cy="28" r="23" class="rt"/><circle cx="28" cy="28" r="23" class="rv" stroke="${col}" style="stroke-dasharray:${144.5 * Math.min(1, t ? v / t : 0)} 144.5"/></svg><b>${r0(v)}</b><span>${l}<br>of ${t}${u}</span></div>`;
+}
+function spark(w) {
+  if (w.length < 2) return '<div class="mu" style="margin:6px 0">Log 2+ weigh-ins to see a trend.</div>';
+  const v = w.map(x => x.kg), mn = Math.min(...v), mx = Math.max(...v) + .001, X = i => 4 + i * 232 / (w.length - 1), Y = k => 40 - (k - mn) / (mx - mn) * 34;
+  return `<svg viewBox="0 0 240 46" width="100%" height="46" aria-label="Weight trend"><defs><linearGradient id="spg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--ac)" stop-opacity=".28"/><stop offset="100%" stop-color="var(--ac)" stop-opacity="0"/></linearGradient></defs><polygon fill="url(#spg)" points="4,44 ${v.map((k, i) => X(i) + ',' + Y(k)).join(' ')} 236,44"/><polyline fill="none" stroke="var(--ac)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${v.map((k, i) => X(i) + ',' + Y(k)).join(' ')}"/></svg>`;
+}
+
+// ─── 7. TODAY TAB ─────────────────────────────────────────────────────────────
+function insights() {
+  const d = td(), t = T(d), n = S.food.filter(x => x.date === d), I = [], kn = n.reduce((a, x) => a + (x.b[1] + x.b[2] + x.b[3] > 0 ? x.k : 0), 0), sl = slope(), ph = S.ph.filter(x => dd(x.date, d) >= 0 && dd(x.date, d) <= 3), l28 = load(7, 28) / 3, ac = l28 > 0 ? load(0, 7) / l28 : null, pr = proj();
+  if (!n.length) I.push(['info', 'Nothing logged yet today. Tap + to log a meal or saved combo.']);
+  else {
+    I.push(S.dc[d] ? ['ok', 'Day marked complete.'] : ['info', `Day in progress (macro data known for ${r0(t.k ? kn / t.k * 100 : 0)}% of kcal).`]);
+    if (t.k > S.set.kcal) I.push(['warn', `${r0(t.k - S.set.kcal)} kcal over target.`]);
+    if (n.length >= 2 && t.p < S.set.p * .7) I.push(['tip', `Protein is ${r0(t.p)} g of ${S.set.p} g. Check Coach for high-protein picks.`]);
+  }
+  I.push(sl ? ['info', `Weight trend ${r1(-sl.b * 7)} kg/week (${pr.cf} confidence).`] : ['info', 'Weight trend needs 3+ weigh-ins across 7+ days.']);
+  if (ph.some(x => (x.pain || 0) >= 4 || (x.sore || 0) >= 8) || (ac && ac > 1.5)) I.push(['warn', 'Recovery flag: take a rest or easy day.']);
+  else if (!ph.length) I.push(['info', 'No recovery check-in in the last 3 days.']);
+  return `<section class="c ai"><h2>Coach Insights</h2>${I.map(([k, m]) => `<div class="ins ${k}"><i></i><span>${m}</span></div>`).join('')}</section>`;
+}
+function lost() {
+  const cd = cdays(), all = new Set(S.food.map(x => x.date).filter(d => d <= td())), m = S.set.maint;
+  let fd = 0, ex = 0; cd.forEach(d => { fd += m - T(d).k; ex += burned(d); });
+  const op = all.size - cd.length;
+  return `<div class="c"><h2>Calories lost so far (estimate)</h2><div class="big">${r0(fd + ex)} kcal</div><div class="mu">≈ ${r1((fd + ex) / 7700)} kg fat · ${cd.length} complete day(s)${op ? ` · ${op} incomplete day(s) excluded` : ''}</div><div class="g2" style="margin-top:10px"><div><b class="num-tab">${r0(fd)}</b><div class="mu">food deficit vs ${m}</div></div><div><b class="num-tab">${r0(ex)}</b><div class="mu">exercise burned (est.)</div></div></div><div class="mu" style="margin-top:6px">Actual scale change: ${S.wt.length ? r1(S.set.start - lastW()) + ' kg' : 'no weigh-ins yet'}.</div></div>`;
+}
+function today() {
+  const s = S.set, d = td(), t = T(d), rem = s.kcal - t.k, p = Math.min(1, s.kcal ? t.k / s.kcal : 0), ex = S.ac.filter(x => x.date === d), km = ex.reduce((a, x) => a + (x.km || 0), 0), a7 = wAvg(0, 7), cur = a7 ? a7.v : lastW(), pr = proj(), st = steps(d), w = water(d);
+  return `<section class="c hero"><svg viewBox="0 0 200 112" class="gz" aria-hidden="true"><path d="M20 100A80 80 0 0 1 180 100" class="trk"/><path d="M20 100A80 80 0 0 1 180 100" class="val ${rem < 0 ? 'over' : ''}" style="stroke-dasharray:${251.3 * p} 251.3"/></svg><div class="hv"><div class="num">${r0(Math.abs(rem))}</div><div class="mu">${rem < 0 ? 'kcal over target' : 'kcal remaining'}</div></div><div class="g3"><div><b>${r0(t.k)}</b><span>Eaten</span></div><div><b>${s.kcal}</b><span>Target</span></div><div><b>${r0(s.maint - t.k)}</b><span>Deficit (est.)</span></div></div></section>
+<section class="c"><h2>Macros</h2><div class="mg">${mring(t.p, s.p, 'var(--ac)', 'Protein', ' g')}${mring(t.c, s.c, 'var(--kc)', 'Carbs', ' g')}${mring(t.f, s.f, 'var(--rc)', 'Fat', ' g')}${mring(t.fi, s.fi, 'var(--wt)', 'Fibre', ' g')}</div></section>
+<div class="tl"><div class="c" onclick="go('Steps')" style="cursor:pointer"><div class="mu">Steps</div><b>${st}</b><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, s.st ? st / s.st * 100 : 0)}%;background:var(--wt)"></i></div><div class="mu" style="margin-top:4px">of ${s.st}</div></div><div class="c" onclick="go('Steps')" style="cursor:pointer"><div class="mu">Exercise</div><b>${ex.reduce((a, x) => a + (x.min || 0), 0)} min</b><div class="mu" style="margin-top:6px">${ex.length} session(s) · ${burned(d)} kcal</div></div><div class="c" onclick="go('Log')" style="cursor:pointer"><div class="mu">Combos</div><b>${S.combos.length}</b><div class="mu" style="margin-top:6px">Saved meal sets</div></div><div class="c" onclick="go('Steps')" style="cursor:pointer"><div class="mu">Running</div><b>${r1(km)} km</b><div class="mu" style="margin-top:6px">today</div></div></div>
+<section class="c"><div class="r sp"><h2>Hydration</h2><span class="mu num-tab">${w} / ${s.w} ml</span></div><div class="bar" style="height:10px;margin-bottom:12px"><i style="width:${Math.min(100, s.w ? w / s.w * 100 : 0)}%;background:var(--wt)"></i></div><div class="chips"><button class="g" onclick="addW(250)">+250 ml</button><button class="g" onclick="addW(500)">+500 ml</button><button class="g" onclick="addW(-250)">Undo</button></div></section>
+<section class="c" onclick="go('Weight')" style="cursor:pointer"><div class="r sp"><h2>Weight</h2><span class="mu">${a7 ? '7-day avg' : 'last known'}</span></div><div class="big">${r1(cur)} kg</div><div class="mu">${r1(cur - s.start)} kg from start (${s.start}) · goal ${s.tgt} kg</div>${spark(sortedW().slice(-14))}<div class="mu">Projected goal (${pr.cf} conf.): ${pr.t}</div></section>
+${insights()}${lost()}`;
+}
+function addW(ml) {
+  FitTrackNative.haptic('light');
+  if (ml < 0) { const l = S.wa.filter(x => x.date === td()).pop(); if (l) S.wa.splice(S.wa.indexOf(l), 1); }
+  else S.wa.push({ id: uid(), date: td(), ml });
+  save(); render();
+}
+
+// ─── 8. LOG TAB, SAVED MEAL COMBOS & FAB ──────────────────────────────────────
+function results() { const w = q.toLowerCase().split(/\s+/).filter(Boolean); const all = [...S.cu, ...FOODS]; return (w.length ? all.filter(f => w.every(x => f.n.toLowerCase().includes(x))) : []).slice(0, 25); }
+function recents() { const seen = {}, o = []; [...S.food].reverse().forEach(x => { if (!seen[x.name] && x.b[0] + x.b[1] + x.b[2] > 0 && o.length < 10) { seen[x.name] = 1; o.push(x); } }); return o; }
+const rs = res => res.map((f, i) => `<div class="row r sp" style="cursor:pointer" onclick="openP(${i})"><div>${esc(f.n)}<div class="mu">${esc(f.u)}</div></div><div class="mu num-tab">${r0(f.b[0])} kcal · ${r1(f.b[1])}g P</div></div>`).join('');
+function sr() { const el = document.getElementById('rs'); if (el) el.innerHTML = rs(results()); }
+function shift(n) { FitTrackNative.haptic(); const d = new Date(vd); d.setDate(d.getDate() + n); vd = d.toLocaleDateString('en-CA'); render(); }
+
+function comboStats(cb) {
+  return cb.items.reduce((a, it) => ({ k: a.k + it.b[0] * it.q, p: a.p + it.b[1] * it.q, c: a.c + it.b[2] * it.q, f: a.f + it.b[3] * it.q, fi: a.fi + it.b[4] * it.q }), { k: 0, p: 0, c: 0, f: 0, fi: 0 });
+}
+function logCombo(cid, targetMeal) {
+  const cb = S.combos.find(x => x.id === cid); if (!cb) return;
+  const m = targetMeal || cb.meal || 'Lunch';
+  cb.items.forEach(it => {
+    S.food.push({ id: uid(), date: vd, meal: m, name: it.n, q: it.q, u: it.u, b: it.b, k: r1(it.b[0] * it.q), p: r1(it.b[1] * it.q), c: r1(it.b[2] * it.q), f: r1(it.b[3] * it.q), fi: r1(it.b[4] * it.q) });
+  });
+  FitTrackNative.haptic('success'); save(); closeSheet(); toast(`Logged "${cb.name}"`); render();
+}
+function saveMealAsCombo(mealName) {
+  const items = S.food.filter(x => x.date === vd && x.meal === mealName);
+  if (!items.length) return toast('No items in this meal yet', 'err');
+  openSheet(`<b>Save ${esc(mealName)} as Combo</b><p class="mu" style="margin:6px 0 12px">${items.length} item(s) · ${r0(items.reduce((a, x) => a + x.k, 0))} kcal</p><input id="cbName" placeholder="Combo name (e.g. My Morning Fuel)" value="${esc(mealName + ' Combo')}"><div class="g2" style="margin-top:12px"><button class="g" onclick="closeSheet()">Cancel</button><button onclick="confirmSaveMealCombo('${esc(mealName)}')">Save Combo</button></div>`);
+}
+function confirmSaveMealCombo(mealName) {
+  const nm = (document.getElementById('cbName')?.value || '').trim() || (mealName + ' Combo');
+  const items = S.food.filter(x => x.date === vd && x.meal === mealName).map(x => ({ n: x.name, q: x.q, u: x.u, b: x.b }));
+  S.combos.unshift({ id: 'c_' + uid(), name: nm, meal: mealName, items });
+  FitTrackNative.haptic('success'); save(); closeSheet(); toast('Saved meal combo'); render();
+}
+function deleteCombo(cid) {
+  askConfirm('Delete Combo?', 'Remove this saved meal combo?', 'Delete', () => {
+    S.combos = S.combos.filter(x => x.id !== cid); save(); render();
+  });
+}
+function copyYesterday() {
+  const d = new Date(vd); d.setDate(d.getDate() - 1); const y = d.toLocaleDateString('en-CA');
+  const yItems = S.food.filter(x => x.date === y);
+  if (!yItems.length) return toast(`Nothing logged on ${y}`, 'err');
+  askConfirm('Copy Yesterday’s Meals?', `Copy ${yItems.length} item(s) from ${y} into ${vd}?`, 'Copy All', () => {
+    yItems.forEach(x => S.food.push(Object.assign({}, x, { id: uid(), date: vd })));
+    FitTrackNative.haptic('success'); save(); toast(`Copied ${yItems.length} items`); render();
+  });
+}
+function openQuickFab() {
+  FitTrackNative.haptic('light');
+  const h = new Date().getHours(), m = h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Evening snack' : 'Dinner';
+  openSheet(`<b>Quick Log</b><div class="mu" style="margin-bottom:12px">Tap a saved combo or jump to food search</div>
+    <div class="chips" style="margin-bottom:14px">
+      <button onclick="closeSheet();tab='Log';logSub='search';render();setTimeout(()=>document.getElementById('q')?.focus(),60)">Search Foods</button>
+      <button class="g" onclick="closeSheet();go('Weight')">Log Weight</button>
+      <button class="g" onclick="addW(250);closeSheet();toast('+250 ml water')">+250 ml Water</button>
+    </div>
+    <h2>Saved Meal Combos (${m})</h2>
+    ${S.combos.map(cb => { const st = comboStats(cb); return `<div class="row r sp"><div><b>${esc(cb.name)}</b><div class="mu">${cb.items.length} items · ${r0(st.k)} kcal · ${r1(st.p)}g P</div></div><button class="sm" onclick="logCombo('${cb.id}','${m}')">Log</button></div>`; }).join('') || '<div class="mu">No saved combos yet.</div>'}`);
+}
+
+function log() {
+  const day = S.food.filter(x => x.date === vd), t = T(vd), res = results();
+  const meals = ['Breakfast', 'Lunch', 'Evening snack', 'Dinner'];
+  const subBar = `<div class="seg seg3" style="margin-bottom:12px"><button class="${logSub === 'search' ? 'on' : ''}" onclick="logSub='search';render()">Search</button><button class="${logSub === 'combos' ? 'on' : ''}" onclick="logSub='combos';render()">Combos (${S.combos.length})</button><button class="${logSub === 'custom' ? 'on' : ''}" onclick="logSub='custom';render()">Quick Add</button></div>`;
+  let panel = '';
+  if (logSub === 'search') {
+    panel = `<input id="q" placeholder="Search ${FOODS.length + S.cu.length} foods: dosa, biryani, paneer…" value="${esc(q)}" oninput="q=this.value;sr()"><div id="rs">${rs(res)}</div>${q ? '' : `<div class="chips" style="margin-top:10px">${recents().map((x, i) => `<button class="g" onclick="openP(${i},1)">${esc(x.name)}</button>`).join('')}</div>`}`;
+  } else if (logSub === 'combos') {
+    panel = `${S.combos.map(cb => {
+      const st = comboStats(cb);
+      return `<div class="row"><div class="r sp"><div><b>${esc(cb.name)}</b> <span class="badge">${esc(cb.meal)}</span><div class="mu" style="margin-top:2px">${cb.items.map(i => `${i.q}× ${i.n}`).join(', ')}</div><div class="mu">${r0(st.k)} kcal · P ${r1(st.p)}g · C ${r1(st.c)}g · F ${r1(st.f)}g</div></div><div class="r"><button class="sm" onclick="logCombo('${cb.id}')">Log</button><button class="x" onclick="deleteCombo('${cb.id}')">✕</button></div></div></div>`;
+    }).join('') || '<div class="mu">No combos yet. Log a meal below and tap "Save combo".</div>'}<div class="mu" style="margin-top:10px">Tip: Log any meal below, then tap <b>Save combo</b> on that meal header.</div>`;
+  } else {
+    panel = `<div class="g2"><input id="cn" placeholder="Food name"><input id="ck" type="number" placeholder="kcal"><input id="cp" type="number" placeholder="Protein g"><input id="cc" type="number" placeholder="Carbs g"><input id="cf" type="number" placeholder="Fat g"><input id="cfi" type="number" placeholder="Fibre g"></div><button style="margin-top:10px;width:100%" onclick="quick()">Log & Save Custom Food</button>`;
+  }
+  return `<div class="c"><div class="r sp" style="margin-bottom:12px"><button class="g sm" onclick="shift(-1)">‹ Prev</button><b>${vd === td() ? 'Today' : vd}</b><div class="r"><button class="g sm" onclick="copyYesterday()">Copy Prev</button><button class="g sm" onclick="shift(1)">Next ›</button></div></div>${subBar}${panel}</div>
+<div class="c"><div class="r sp"><h2>${r0(t.k)} kcal · P ${r0(t.p)} · C ${r0(t.c)} · F ${r0(t.f)}</h2></div>${meals.map(m => {
+    const it = day.filter(x => x.meal === m);
+    return it.length ? `<div class="r sp" style="margin-top:10px"><b>${m}</b><button class="g sm" onclick="saveMealAsCombo('${m}')">Save combo</button></div>${it.map(x => `<div class="row r sp"><div>${esc(x.name)}<div class="mu">${x.q} × ${esc(x.u)} · ${r0(x.k)} kcal</div></div><button class="x" onclick="del('${x.id}')">✕</button></div>`).join('')}` : '';
+  }).join('') || '<div class="mu">Nothing logged yet.</div>'}</div>
+<div class="c"><button class="g" style="width:100%" onclick="FitTrackNative.haptic();S.dc[vd]=!S.dc[vd];save();render()">${S.dc[vd] ? '✓ ' + vd + ' marked complete (tap to undo)' : 'Mark ' + vd + ' as fully logged'}</button><div class="mu" style="margin-top:6px">Only complete days count in averages and calories lost.</div></div>`;
+}
+function openP(i, rec) {
+  const f = rec ? recents()[i] : results()[i]; pick = rec ? { n: f.name, u: f.u, b: f.b } : f;
+  const h = new Date().getHours(), m = h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Evening snack' : 'Dinner';
+  openSheet(`<b>${esc(pick.n)}</b><div class="mu" style="margin-top:4px">per ${esc(pick.u)}: ${pick.b[0]} kcal · P ${pick.b[1]} · C ${pick.b[2]} · F ${pick.b[3]}</div><div class="chips" style="margin:12px 0">${[.5, 1, 1.5, 2, 3].map(x => `<button class="g" onclick="document.getElementById('qv').value=${x}">${x}×</button>`).join('')}</div><div class="g2"><input id="qv" type="number" step="0.25" value="1"><select id="ml">${['Breakfast', 'Lunch', 'Evening snack', 'Dinner'].map(x => `<option${x === m ? ' selected' : ''}>${x}</option>`).join('')}</select></div><div class="g2" style="margin-top:12px"><button class="g" onclick="closeSheet()">Cancel</button><button onclick="addF()">Add to Log</button></div>`);
+}
+function quick() {
+  const g = id => parseFloat(document.getElementById(id).value) || 0, n = (document.getElementById('cn').value || '').trim() || 'Quick entry', b = [g('ck'), g('cp'), g('cc'), g('cf'), g('cfi')];
+  if (!b[0]) return toast('Enter calories first', 'err');
+  S.cu.unshift({ n, u: 'serving', b });
+  S.food.push({ id: uid(), date: vd, meal: 'Lunch', name: n, q: 1, u: 'serving', b, k: b[0], p: b[1], c: b[2], f: b[3], fi: b[4] });
+  FitTrackNative.haptic('success'); save(); toast('Quick entry logged'); render();
+}
+function addF() {
+  const n = parseFloat(document.getElementById('qv').value), ml = document.getElementById('ml').value;
+  if (!(n > 0 && n <= 20)) { toast('Quantity must be between 0 and 20.', 'err'); return; }
+  const b = pick.b;
+  const doAdd = () => {
+    S.food.push({ id: uid(), date: vd, meal: ml, name: pick.n, q: n, u: pick.u, b, k: r1(b[0] * n), p: r1(b[1] * n), c: r1(b[2] * n), f: r1(b[3] * n), fi: r1(b[4] * n) });
+    FitTrackNative.haptic('success'); save(); closeSheet(); toast('Added to log'); render();
+  };
+  if (b[0] * n > 1200) return askConfirm('Large Portion Check', `${r0(b[0] * n)} kcal for one item. Add anyway?`, 'Add', doAdd);
+  if (S.food.some(x => x.date === vd && x.meal === ml && x.name === pick.n)) return askConfirm('Duplicate Item', `${pick.n} is already in ${ml}. Add again?`, 'Add Again', doAdd);
+  doAdd();
+}
+function del(id) {
+  askConfirm('Delete Entry?', 'Remove this food entry from your log?', 'Delete', () => {
+    S.food = S.food.filter(x => x.id !== id); FitTrackNative.haptic(); save(); render();
+  });
+}
+
+// ─── 9. WEIGHT TAB & INTERACTIVE SCRUBBABLE CHART ─────────────────────────────
+function scrubWeight(clientX) {
+  const svg = document.getElementById('wt-svg');
+  const w = sortedW().slice(-30);
+  if (!svg || !w.length) return;
+  const rect = svg.getBoundingClientRect();
+  const relX = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  const idx = Math.min(w.length - 1, Math.max(0, Math.round(relX * Math.max(0, w.length - 1))));
+  if (idx !== activeWtIdx) { activeWtIdx = idx; FitTrackNative.haptic('light'); }
+  const ra = w.map(x => avg(w.filter(y => { const g = dd(y.date, x.date); return g >= 0 && g < 7; }).map(y => y.kg)));
+  const item = w[idx];
+  const tip = document.getElementById('wtt');
+  if (tip) tip.innerHTML = `<b>${item.date}</b><span>${item.kg} kg · 7d avg <b>${r1(ra[idx])} kg</b></span>`;
+  const dot = document.getElementById('wt-focus'), ln = document.getElementById('wt-line');
+  const v = w.map(x => x.kg).concat(S.set.tgt), mn = Math.min(...v) - 1, mx = Math.max(...v) + 1;
+  const cx = 10 + idx * 280 / Math.max(1, w.length - 1), cy = 110 - (item.kg - mn) / (mx - mn) * 100;
+  if (dot) { dot.setAttribute('cx', cx); dot.setAttribute('cy', cy); dot.style.opacity = '1'; }
+  if (ln) { ln.setAttribute('x1', cx); ln.setAttribute('x2', cx); ln.style.opacity = '1'; }
+}
+function wstats() {
+  const w = sortedW().slice(-30), a = wAvg(0, 7), b = wAvg(7, 14), p = proj(), m = maintEst(), mo = sortedW().filter(x => dd(x.date, td()) <= 30);
+  if (!w.length) return `<div class="c"><h2>Weight analytics</h2><div class="mu">Log weigh-ins to see averages, interactive trend, and projections.</div></div>`;
+  const v = w.map(x => x.kg).concat(S.set.tgt), mn = Math.min(...v) - 1, mx = Math.max(...v) + 1, X = i => 10 + i * 280 / Math.max(1, w.length - 1), Y = k => 110 - (k - mn) / (mx - mn) * 100;
+  const ra = w.map(x => avg(w.filter(y => { const g = dd(y.date, x.date); return g >= 0 && g < 7; }).map(y => y.kg)));
+  return `<div class="c"><h2>Weight analytics (scrub chart)</h2><div class="chart-wrap" onpointerdown="scrubWeight(event.clientX)" onpointermove="if(event.buttons)scrubWeight(event.clientX)"><svg id="wt-svg" viewBox="0 0 300 120" width="100%"><line x1="10" x2="290" y1="${Y(S.set.tgt)}" y2="${Y(S.set.tgt)}" stroke="var(--ac)" stroke-dasharray="4" opacity=".7"/><line id="wt-line" x1="0" x2="0" y1="8" y2="112" stroke="var(--mu)" stroke-dasharray="2" style="opacity:0"/><polyline fill="none" stroke="var(--ac)" stroke-width="2.2" stroke-linecap="round" points="${ra.map((k, i) => X(i) + ',' + Y(k)).join(' ')}"/>${w.map((x, i) => `<circle cx="${X(i)}" cy="${Y(x.kg)}" r="3.5" fill="var(--tx)" opacity=".75"/>`).join('')}<circle id="wt-focus" cx="0" cy="0" r="6" fill="var(--ac)" stroke="var(--card)" stroke-width="2" style="opacity:0"/></svg></div><div class="chart-tip" id="wtt"><span class="mu">Tap or drag across chart</span><span class="mu">Green = 7d avg</span></div>
+<div class="g2" style="margin-top:12px"><div><b class="num-tab">${a ? r1(a.v) : '–'} kg</b><div class="mu">7-day avg (n=${a ? a.n : 0})</div></div><div><b class="num-tab">${a && b ? r1(a.v - b.v) + ' kg' : '–'}</b><div class="mu">vs previous week</div></div><div><b class="num-tab">${mo.length > 1 ? r1(mo[mo.length - 1].kg - mo[0].kg) + ' kg' : '–'}</b><div class="mu">30-day change</div></div><div><b class="num-tab">${p.rate ? r1(p.rate) + ' kg/wk' : '–'}</b><div class="mu">trend rate (est.)</div></div></div>
+<div class="mu" style="margin-top:10px">Projected goal (${p.cf} conf.): ${p.t}<br>Maintenance: ${m.v} kcal (${m.est ? `estimated from ${m.n} complete days` : 'assumed from Settings'}).</div></div>`;
+}
+function weight() {
+  const w = sortedW();
+  return wstats() + `<div class="c"><h2>Log weight</h2><div class="r"><input id="wk" type="number" step="0.1" placeholder="Weight in kg"><button onclick="addWt()">Save</button></div></div>
+<div class="c"><h2>History</h2>${[...w].reverse().map(x => `<div class="row r sp"><span>${x.date}</span><b class="num-tab">${x.kg} kg</b><button class="x" onclick="delWt('${x.id}')">✕</button></div>`).join('') || '<div class="mu">No entries yet.</div>'}</div>`;
+}
+function addWt() {
+  const k = parseFloat(document.getElementById('wk').value);
+  if (!(k > 30 && k < 250)) { toast('Enter a weight between 30 and 250 kg.', 'err'); return; }
+  const e = S.wt.find(x => x.date === td());
+  const finish = () => { FitTrackNative.haptic('success'); save(); toast('Weight saved'); render(); };
+  if (e) return askConfirm('Replace Today’s Weight?', `Replace today’s ${e.kg} kg with ${k} kg?`, 'Replace', () => { e.kg = k; finish(); });
+  S.wt.push({ id: uid(), date: td(), kg: k }); finish();
+}
+function delWt(id) { askConfirm('Delete Weigh-in?', 'Remove this weight entry?', 'Delete', () => { S.wt = S.wt.filter(y => y.id !== id); save(); render(); }); }
+
+// ─── 10. STEPS & ACTIVITY TAB ─────────────────────────────────────────────────
+let sm = 9.8, lastT = 0, sv = 0;
+function onM(e) {
+  const a = e.accelerationIncludingGravity; if (!a) return;
+  const m = Math.hypot(a.x || 0, a.y || 0, a.z || 0); sm = sm * .9 + m * .1; const t = Date.now();
+  if (m - sm > 1.4 && t - lastT > 300) { lastT = t; const d = td(); S.ps[d] = (S.ps[d] || 0) + 1; if (++sv % 20 === 0) { save(); if (tab === 'Steps' || tab === 'Today') render(); } }
+}
+async function toggleSteps() {
+  FitTrackNative.haptic();
+  if (S.on) { removeEventListener('devicemotion', onM); S.on = 0; save(); return render(); }
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') { msg = 'Motion permission denied.'; return render(); }
+    }
+    addEventListener('devicemotion', onM); S.on = 1; msg = ''; save();
+  } catch (e) { msg = 'Motion sensors unavailable in this browser.'; }
+  render();
+}
+function stepsTab() {
+  const d = td(), ds = daysN(7);
+  return `<div class="c"><div class="r sp"><h2>Step Counter</h2><button class="g sm" onclick="FitTrackNative.syncHealthConnect()">Sync Health Connect</button></div><div class="big">${steps(d)}</div><div class="mu">of ${S.set.st} steps today (${S.ps[d] || 0} synced/sensor)</div><div class="bar" style="margin:10px 0"><i style="width:${Math.min(100, S.set.st ? steps(d) / S.set.st * 100 : 0)}%;background:var(--wt)"></i></div>
+<button onclick="toggleSteps()" style="width:100%">${S.on ? 'Stop phone sensor' : 'Start phone sensor'}</button><div class="mu" style="margin-top:8px">${msg || 'Uses Health Connect in the Capacitor APK, or your phone’s motion sensor while open in a browser.'}</div></div>
+<div class="c"><h2>Log activity</h2><select id="at">${Object.keys(MET).map(k => `<option>${k}</option>`).join('')}</select><div class="g2" style="margin-top:8px"><input id="am" type="number" placeholder="Minutes"><input id="as" type="number" placeholder="Steps (optional)"><input id="ak" type="number" step="0.01" placeholder="km (optional)"><input id="ar" type="number" placeholder="Effort 1-10 (optional)"></div><button style="width:100%;margin-top:10px" onclick="addAc()">Add Activity</button></div>
+<div class="c"><h2>Today · ${burned(d)} kcal burned</h2>${S.ac.filter(x => x.date === d).map(x => `<div class="row r sp"><div>${x.type}<div class="mu">${x.min} min${x.steps ? ' · ' + x.steps + ' steps' : ''}</div></div><b>${burn(x)} kcal</b><button class="x" onclick="delAc('${x.id}')">✕</button></div>`).join('') || '<div class="mu">Nothing logged yet.</div>'}</div>
+<div class="c"><h2>Runs</h2>${S.ac.filter(x => x.km).slice(-5).reverse().map(x => `<div class="row r sp"><span>${x.date} ${x.type}</span><span class="num-tab">${x.km} km · ${r1(x.min / x.km)} min/km</span></div>`).join('') || '<div class="mu">Add km to a run to see pace.</div>'}</div>
+<div class="c"><h2>Last 7 days</h2>${ds.map(x => bar(x.slice(5), steps(x), S.set.st, 'var(--wt)')).join('')}</div>`;
+}
+function addAc() {
+  const st = parseInt(document.getElementById('as').value) || 0, m = parseInt(document.getElementById('am').value) || 0, t = document.getElementById('at').value, km = parseFloat(document.getElementById('ak').value) || 0, rp = parseInt(document.getElementById('ar').value) || 0;
+  if (!(m > 0 && m <= 300)) return toast('Minutes must be 1 to 300.', 'err');
+  if (rp && (rp < 1 || rp > 10)) return toast('Effort must be 1 to 10.', 'err');
+  const saveAc = () => {
+    const e = { id: uid(), date: td(), type: t, min: m, kcal: r0(MET[t] * lastW() * m / 60) };
+    if (st) e.steps = st; if (km) e.km = km; if (rp) e.rpe = rp;
+    S.ac.push(e); FitTrackNative.haptic('success'); save(); toast('Activity saved'); render();
+  };
+  if (km && (km / m * 60 > 25 || km / m * 60 < 2)) return askConfirm('Unusual Speed', 'That pace looks unusual. Save anyway?', 'Save', saveAc);
+  saveAc();
+}
+function delAc(id) { askConfirm('Delete Activity?', 'Remove this workout?', 'Delete', () => { S.ac = S.ac.filter(y => y.id !== id); save(); render(); }); }
+
+// ─── 11. COACH TAB ────────────────────────────────────────────────────────────
+const P5 = ['Run 1 min / walk 90 s × 8', 'Run 1.5 min / walk 2 min × 6', 'Run 3 min / walk 90 s × 4', 'Run 5 min / walk 2.5 min × 3', 'Run 8 min / walk 5 min × 2', 'Run 10 min / walk 3 min × 2', 'Run 15 min, walk 3, run 10 min', 'Run 20 min easy', 'Run 25 min easy', 'Run 30 min or 5 km'];
+function savePH() {
+  const v = id => document.getElementById(id).value === '' ? null : +document.getElementById(id).value;
+  const e = { id: uid(), date: td(), sleep: v('sl'), sore: v('so'), pain: v('pn') };
+  if (e.sleep == null && e.sore == null && e.pain == null) return;
+  if ([e.sore, e.pain].some(x => x != null && (x < 0 || x > 10)) || (e.sleep != null && (e.sleep < 0 || e.sleep > 24))) return toast('Check values: soreness/pain 0-10, sleep 0-24 h.', 'err');
+  S.ph.push(e); FitTrackNative.haptic('success'); save(); toast('Check-in saved'); render();
+}
+function coach() {
+  const d = td(), t = T(d), n = S.food.filter(x => x.date === d), rem = S.set.kcal - t.k, cd = cdays().filter(x => dd(x, d) < 7), m = maintEst(), a = wAvg(0, 7), sl = slope(), ds = daysN(7), sd = ds.filter(x => steps(x) > 0), l7 = load(0, 7), l28 = load(7, 28) / 3, ac = l28 > 0 ? l7 / l28 : null, ph = S.ph.filter(x => dd(x.date, d) <= 3 && dd(x.date, d) >= 0);
+  const worst = ph.reduce((o, x) => ({ pain: Math.max(o.pain, x.pain || 0), sore: Math.max(o.sore, x.sore || 0), sleep: x.sleep != null && x.sleep < 6 ? o.sleep + 1 : o.sleep }), { pain: 0, sore: 0, sleep: 0 });
+  const rest = worst.pain >= 4 || worst.sore >= 8 || (ac && ac > 1.5);
+  const day = [];
+  if (!n.length) day.push('Nothing logged yet today.');
+  else { day.push(`Calories: ${r0(t.k)} / ${S.set.kcal} (${rem >= 0 ? r0(rem) + ' left' : r0(-rem) + ' over'}).`); if (t.p < S.set.p * .7) day.push(`Protein ${r0(t.p)} g is under 70% of ${S.set.p} g.`); if (water(d) < S.set.w * .5) day.push('Water is under half your goal.'); }
+  const sug = rem > 50 && t.p < S.set.p ? [...S.cu, ...FOODS].filter(f => f.b[0] > 0 && f.b[0] <= rem && f.b[1] >= 5).sort((x, y) => y.b[1] / y.b[0] - x.b[1] / x.b[0]).slice(0, 5) : [];
+  const wk = []; if (cd.length) wk.push(`Avg intake: ${r0(avg(cd.map(x => T(x).k)))} kcal (${cd.length} complete day(s)).`); else wk.push('No complete days this week.');
+  if (sd.length) wk.push(`Avg steps: ${r0(avg(sd.map(steps)))} (${sd.length} day(s)).`);
+  wk.push(`Training load: ${l7}${ac ? `, ${r1(ac)}× recent avg` : ''}.`);
+  const adv = [];
+  if (sl && sl.n >= 5 && dd(sortedW()[0].date, d) >= 14 && -sl.b * 7 < .1 && cd.length >= 7 && avg(cd.map(x => T(x).k)) < m.v) adv.push('Possible plateau: weight is flat while logged intake is below maintenance.');
+  if (m.est) {
+    const sg = Math.max(1500, r0(m.v - Math.min(500, .2 * m.v)));
+    adv.push(Math.abs(sg - S.set.kcal) > 100 ? `Suggested target: ${sg} kcal. <button class="g sm" onclick="S.set.kcal=${sg};save();render()">Apply</button>` : 'Calorie target fits estimated maintenance.');
+  } else adv.push('Adaptive targets need 7 complete days + 3+ weigh-ins.');
+  const pr = proj(); if (pr.rate && pr.rate > .01 * (a ? a.v : lastW())) adv.push('Weight is falling faster than 1%/week. Eat full target & rest.');
+  const runs = S.ac.filter(x => x.type.startsWith('Running')).length, wkn = Math.min(P5.length - 1, Math.floor(runs / 3)), km = S.ac.reduce((s, x) => s + (x.km || 0), 0);
+  const li = a => a.map(x => `<div class="row">${x}</div>`).join('');
+  return `<div class="c"><h2>Daily assessment</h2>${li(day)}</div>${sug.length ? `<div class="c"><h2>High-protein picks (under ${r0(rem)} kcal)</h2>${sug.map(f => `<div class="row r sp"><span>${esc(f.n)} <span class="mu">${esc(f.u)}</span></span><span class="mu num-tab">${f.b[0]} kcal · ${f.b[1]} g P</span></div>`).join('')}</div>` : ''}
+<div class="c"><h2>Weekly review</h2>${li(wk)}</div><div class="c"><h2>Adaptive targets</h2>${li(adv)}</div>
+<div class="c"><h2>Recovery check-in</h2><div class="g2"><input id="sl" type="number" step="0.5" placeholder="Sleep h"><input id="so" type="number" placeholder="Soreness 0-10"><input id="pn" type="number" placeholder="Pain 0-10"><button onclick="savePH()">Save</button></div><div class="mu" style="margin-top:8px">${rest ? 'Rest or easy walking today.' : ph.length ? 'No warning signs in recent check-ins.' : 'No check-ins in the last 3 days.'}</div></div>
+<div class="c"><h2>5 km programme</h2><div class="mu">${runs} run(s) · ${r1(km)} km total</div><b style="display:block;margin:6px 0 2px">Next: Week ${Math.floor(runs / 3) + 1}, Run ${runs % 3 + 1}/3</b><div>${P5[wkn]}</div></div>`;
+}
+
+// ─── 12. INTERACTIVE REPORTS TAB ──────────────────────────────────────────────
+function pickBar(i) {
+  activeBarIdx = i; FitTrackNative.haptic('light');
+  const ds = daysN(repRange), d = ds[i], t = T(d), tip = document.getElementById('rep-tip');
+  if (tip) tip.innerHTML = `<b>${d.slice(5)}</b><span class="num-tab">${r0(t.k)} kcal · P ${r0(t.p)}g · C ${r0(t.c)}g · F ${r0(t.f)}g</span>`;
+}
+function reports() {
+  const ds = daysN(repRange), mx = Math.max(S.set.kcal, ...ds.map(d => T(d).k), 100) * 1.12;
+  const cd = ds.filter(x => S.dc[x] && S.food.some(y => y.date === x)), sd = ds.filter(x => steps(x) > 0), ad = ds.filter(x => S.ac.some(y => y.date === x));
+  const A = (l, f, u) => l.length ? r0(avg(l.map(f))) + u : 'no data';
+  const bw = 280 / repRange, pad = bw * .22;
+  return `<div class="c"><div class="r sp" style="margin-bottom:10px"><h2>Calorie intake (tap bars)</h2><div class="seg" style="width:130px"><button class="${repRange === 7 ? 'on' : ''}" onclick="repRange=7;render()">7d</button><button class="${repRange === 14 ? 'on' : ''}" onclick="repRange=14;render()">14d</button></div></div>
+<svg viewBox="0 0 300 124" width="100%">${ds.map((d, i) => {
+    const k = T(d).k, h = k / mx * 98, x = 10 + i * bw + pad / 2, w = Math.max(6, bw - pad);
+    return `<rect x="${x}" y="${108 - h}" width="${w}" height="${Math.max(2, h)}" rx="4" fill="${k > S.set.kcal ? 'var(--rd)' : 'var(--ac)'}" opacity="${activeBarIdx === i ? 1 : .82}" style="cursor:pointer" onclick="pickBar(${i})"/>${repRange === 7 || i % 2 === 0 ? `<text x="${x + w / 2}" y="120" font-size="9" text-anchor="middle" fill="var(--mu)">${d.slice(8)}</text>` : ''}`;
+  }).join('')}<line x1="6" x2="294" y1="${108 - S.set.kcal / mx * 98}" y2="${108 - S.set.kcal / mx * 98}" stroke="var(--mu)" stroke-dasharray="3"/></svg>
+<div class="chart-tip" id="rep-tip"><span class="mu">Tap any bar for macros</span><span class="mu">Dashed = ${S.set.kcal} kcal</span></div></div>
+<div class="c"><h2>Averages (complete/logged days only)</h2><div class="g2"><div><b class="num-tab">${A(cd, x => T(x).k, '')}</b><div class="mu">kcal/day · ${cd.length} complete</div></div><div><b class="num-tab">${A(cd, x => T(x).p, ' g')}</b><div class="mu">protein/day</div></div><div><b class="num-tab">${A(sd, steps, '')}</b><div class="mu">steps/day · ${sd.length}d</div></div><div><b class="num-tab">${A(ad, burned, '')}</b><div class="mu">kcal burned/day</div></div></div></div>`;
+}
+
+// ─── 13. SETTINGS, REMINDERS & CAPACITOR BRIDGE PANEL ─────────────────────────
+function settings() {
+  const s = S.set;
+  const F = (k, l, u) => `<label class="fl"><span>${l}</span><div><input type="number" step="any" inputmode="decimal" value="${s[k]}" onchange="S.set.${k}=parseFloat(this.value)||0;save();toast('Saved')"><em>${u}</em></div></label>`;
+  const C = (t, b) => `<section class="c"><h2>${t}</h2>${b}</section>`;
+  const native = FitTrackNative.isNative();
+  return C('Nutrition targets', F('kcal', 'Calories', 'kcal') + F('p', 'Protein', 'g') + F('c', 'Carbs', 'g') + F('f', 'Fat', 'g') + F('fi', 'Fibre', 'g'))
+    + C('Weight & activity goals', F('start', 'Starting weight', 'kg') + F('tgt', 'Next target', 'kg') + F('lt', 'Long-term target', 'kg') + F('maint', 'Assumed maintenance', 'kcal') + F('w', 'Water', 'ml') + F('st', 'Steps', 'steps'))
+    + C('Capacitor APK & Reminders', `<div class="r sp" style="margin-bottom:10px"><span>Runtime</span><span class="pill ${native ? 'ok' : ''}">${native ? 'Capacitor Android' : 'Web Preview'}</span></div>
+      <div class="row r sp"><span>Morning weigh-in (07:30)</span><button class="sm ${s.rem.weighIn ? '' : 'g'}" onclick="S.set.rem.weighIn=!S.set.rem.weighIn;save();render()">${s.rem.weighIn ? 'On' : 'Off'}</button></div>
+      <div class="row r sp"><span>Afternoon hydration (15:00)</span><button class="sm ${s.rem.water ? '' : 'g'}" onclick="S.set.rem.water=!S.set.rem.water;save();render()">${s.rem.water ? 'On' : 'Off'}</button></div>
+      <div class="row r sp"><span>Evening log check (21:00)</span><button class="sm ${s.rem.dinner ? '' : 'g'}" onclick="S.set.rem.dinner=!S.set.rem.dinner;save();render()">${s.rem.dinner ? 'On' : 'Off'}</button></div>
+      <button class="g" style="width:100%;margin-top:10px" onclick="FitTrackNative.scheduleReminders(S.set.rem)">Sync Native Reminders</button>`)
+    + C('Appearance', `<div class="seg"><button class="${s.theme === 'dark' ? 'on' : ''}" onclick="setTheme('dark')">Dark</button><button class="${s.theme === 'dark' ? '' : 'on'}" onclick="setTheme('light')">Light</button></div>`)
+    + C('Data backup', `<div class="g2"><button class="g" onclick="exp()">Export JSON</button><button class="g" onclick="csv()">Export CSV</button></div><textarea id="io" placeholder="Paste a JSON backup here, then tap Import"></textarea><button class="g" style="width:100%" onclick="imp()">Import JSON</button><div class="mu" style="margin-top:8px">${msg}</div>`);
+}
+function exp() {
+  const data = JSON.stringify({ set: S.set, food: S.food, wt: S.wt, wa: S.wa, ac: S.ac, ph: S.ph, ps: S.ps, dc: S.dc, cu: S.cu, combos: S.combos });
+  const io = document.getElementById('io'); if (io) { io.value = data; io.select(); try { document.execCommand('copy'); } catch (e) {} }
+  FitTrackNative.exportFile(`fittrack-${td()}.json`, data, 'application/json');
+  toast('JSON exported & copied');
+}
+function csv() {
+  const qv = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`, L = ['type,date,name,meal,qty,unit,kcal,protein,carbs,fat,fibre'];
+  S.food.forEach(x => L.push(['food', x.date, x.name, x.meal, x.q, x.u, x.k, x.p, x.c, x.f, x.fi].map(qv).join(',')));
+  L.push('type,date,kg'); S.wt.forEach(x => L.push(['weight', x.date, x.kg].map(qv).join(',')));
+  L.push('type,date,activity,min,km,rpe,steps,kcal'); S.ac.forEach(x => L.push(['activity', x.date, x.type, x.min, x.km, x.rpe, x.steps, x.kcal].map(qv).join(',')));
+  const out = L.join('\n');
+  const io = document.getElementById('io'); if (io) { io.value = out; io.select(); try { document.execCommand('copy'); } catch (e) {} }
+  FitTrackNative.exportFile(`fittrack-${td()}.csv`, out, 'text/csv');
+  toast('CSV exported & copied');
+}
+function imp() {
+  try {
+    const d = JSON.parse(document.getElementById('io').value); let add = 0, skip = 0;
+    ['food', 'wt', 'wa', 'ac'].forEach(k => {
+      const m = new Map(S[k].map(x => [x.id, x]));
+      (d[k] || []).forEach(x => { if (!m.has(x.id)) { S[k].push(x); add++; } else if (JSON.stringify(m.get(x.id)) !== JSON.stringify(x)) skip++; });
+    });
+    if (Array.isArray(d.combos)) {
+      const cm = new Set(S.combos.map(x => x.id));
+      d.combos.forEach(x => { if (!cm.has(x.id)) S.combos.push(x); });
+    }
+    const ps = Array.isArray(d.ph) ? d.ps : d.ph; Object.entries(ps || {}).forEach(([k, v]) => { if (S.ps[k] == null) S.ps[k] = v; });
+    if (Array.isArray(d.ph)) { const h = new Set(S.ph.map(x => x.id)); d.ph.forEach(x => { if (!h.has(x.id)) S.ph.push(x); }); }
+    Object.entries(d.dc || {}).forEach(([k, v]) => { if (S.dc[k] == null) S.dc[k] = v; });
+    const ch = Object.keys(d.set || {}).filter(k => d.set[k] !== S.set[k] && k !== 'theme' && k !== 'rem');
+    const finish = () => { save(); msg = `Imported ${add} record(s); ${skip} differed and kept.`; toast('Import complete'); render(); };
+    if (ch.length) return askConfirm('Import Targets?', `Replace targets (${ch.join(', ')}) with imported values?`, 'Replace Targets', () => { ch.forEach(k => S.set[k] = d.set[k]); finish(); });
+    finish();
+  } catch (e) { msg = 'Could not read that JSON.'; toast('Invalid JSON', 'err'); render(); }
+}
+
+// ─── 14. NAVIGATION & INIT ────────────────────────────────────────────────────
+function go(t) { FitTrackNative.haptic('light'); tab = t; msg = ''; menu = 0; anim = 1; scrollTo(0, 0); render(); }
+function setTheme(t) { S.set.theme = t; save(); theme(); render(); }
+function theme() { document.documentElement.dataset.theme = S.set.theme; }
+function toast(m, k) { const e = document.getElementById('ts'); e.className = 'ts show ' + (k || ''); e.textContent = m; clearTimeout(toast.t); toast.t = setTimeout(() => { e.className = 'ts'; }, 2400); }
+function render() {
+  const P = { Today: today, Log: log, Weight: weight, Coach: coach, Steps: stepsTab, Reports: reports, Settings: settings };
+  document.getElementById('app').innerHTML = hdr() + `<main class="${anim ? 'in' : ''}">${P[tab]()}</main>`;
+  anim = 0;
+  document.getElementById('nv').innerHTML = NAV.map(([k, i, l]) => `<button class="${k === tab ? 'on' : ''}" aria-label="${l || k}" onclick="go('${k}')">${ic(i)}<span>${l || k}</span></button>`).join('');
+}
+
+theme();
+try { render(); } catch (e) {}
+if (S.on && !(typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission)) addEventListener('devicemotion', onM);
+else if (S.on) S.on = 0;
+</script>
+</body>
+</html>
